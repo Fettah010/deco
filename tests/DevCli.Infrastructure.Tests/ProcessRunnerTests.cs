@@ -1,3 +1,4 @@
+using DevCli.Core;
 using DevCli.Infrastructure;
 
 namespace DevCli.Infrastructure.Tests;
@@ -42,5 +43,36 @@ public sealed class ProcessRunnerTests
             env: new Dictionary<string, string> { ["DECO_PROBE_TEST"] = "env-ok" });
         Assert.Equal(0, r.ExitCode);
         Assert.Contains("env-ok", r.StdOut);
+    }
+
+    [Fact]
+    public async Task RunAsync_CancellationStopsLongRunningProcess()
+    {
+        var runner = new ProcessRunner();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+
+        Task<ProcessResult> run = runner.RunAsync(
+            "powershell.exe",
+            ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"],
+            timeout: TimeSpan.FromSeconds(60),
+            cancellationToken: cts.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            run.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task RunAsync_TimeoutStopsLongRunningProcess()
+    {
+        var runner = new ProcessRunner();
+        Task<ProcessResult> run = runner.RunAsync(
+            "powershell.exe",
+            ["-NoProfile", "-NonInteractive", "-Command", "Start-Sleep -Seconds 30"],
+            timeout: TimeSpan.FromMilliseconds(250));
+
+        Core.DecoException error = await Assert.ThrowsAsync<Core.DecoException>(() =>
+            run.WaitAsync(TimeSpan.FromSeconds(10)));
+
+        Assert.Contains("timed out", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 }

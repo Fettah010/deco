@@ -124,9 +124,9 @@ public static class StoreCertWatch
 
     /// <summary>One status poll through the runner. Returns the raw status string.</summary>
     public static async Task<string> PollOnceAsync(
-        Infrastructure.IProcessRunner runner, string msstore, string appId, TimeSpan timeout)
+        Core.IProcessRunner runner, string msstore, string appId, TimeSpan timeout)
     {
-        Infrastructure.ProcessResult r = await runner.RunAsync(
+        Core.ProcessResult r = await runner.RunAsync(
             msstore, ["submission", "status", appId, "--output-stream", "Stdout"],
             timeout: timeout);
         string? status = ParseStatus(r.StdOut + "\n" + r.StdErr);
@@ -293,13 +293,13 @@ public static class StoreCertWatch
     /// selfPrefix = ("dotnet", [dll]) when dll-hosted, else (exe, []).
     /// </summary>
     public static async Task RegisterTaskAsync(
-        Infrastructure.IProcessRunner runner, string selfFileName, IReadOnlyList<string> selfPreArgs,
+        Core.IProcessRunner runner, string selfFileName, IReadOnlyList<string> selfPreArgs,
         string appId, int timeoutMin, TimeSpan timeout)
     {
         var args = new List<string> { "/create", "/tn", TaskName(appId), "/sc", "hourly", "/mo", "1", "/f", "/tr",
             selfFileName + (selfPreArgs.Count == 0 ? string.Empty : " " + string.Join(" ", selfPreArgs))
             + $" store cert-watch --app-id {appId} --timeout-min {timeoutMin} --notify --no-ansi" };
-        Infrastructure.ProcessResult r = await runner.RunAsync("schtasks.exe", args, timeout: timeout);
+        Core.ProcessResult r = await runner.RunAsync("schtasks.exe", args, timeout: timeout);
         if (r.ExitCode != 0)
         {
             throw new Core.DecoException($"Could not register the watch task:\n{(r.StdErr + "\n" + r.StdOut).Trim()}",
@@ -308,9 +308,9 @@ public static class StoreCertWatch
     }
 
     public static async Task UnregisterTaskAsync(
-        Infrastructure.IProcessRunner runner, string appId, TimeSpan timeout)
+        Core.IProcessRunner runner, string appId, TimeSpan timeout)
     {
-        Infrastructure.ProcessResult r = await runner.RunAsync(
+        Core.ProcessResult r = await runner.RunAsync(
             "schtasks.exe", ["/delete", "/tn", TaskName(appId), "/f"], timeout: timeout);
         if (r.ExitCode != 0)
         {

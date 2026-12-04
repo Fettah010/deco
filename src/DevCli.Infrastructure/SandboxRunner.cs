@@ -19,8 +19,7 @@ public static class SandboxRunner
         "WindowsSandbox.exe", "WindowsSandboxClient.exe",
     ];
 
-    public static string SandboxExe =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "WindowsSandbox.exe");
+    public static string SandboxExe => Core.CliPaths.WindowsSandboxExe;
 
     /// <summary>
     /// Live sandbox processes right now (empty = none). Basis for ownership.

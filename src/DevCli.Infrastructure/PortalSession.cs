@@ -15,8 +15,7 @@ public static class PortalSession
 {
     public const string DashboardUrl = "https://partner.microsoft.com/dashboard";
 
-    public static string DefaultProfileDir(string appId) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), appId, "portal-profile");
+    public static string DefaultProfileDir(string appId) => Core.CliPaths.DefaultPortalProfileDir(appId);
 
     /// <summary>Login classifier (port of the portal-auth.ps1 URL/title gate). Pure and tested.</summary>
     public static bool IsLoggedInUrl(string? url, string? title)
@@ -156,6 +155,10 @@ public static class PortalSession
                 profileDir,
                 new LaunchContextOptions { Headless = !headed, Humanize = true });
             return await PollLoginAsync(cloak.Context, "cloak", profileDir, headed, timeoutSec, log, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

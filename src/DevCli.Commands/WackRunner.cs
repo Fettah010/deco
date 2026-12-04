@@ -69,7 +69,7 @@ public static class WackRunner
     }
 
     public static string? FindAppCert() =>
-        Infrastructure.SdkTools.Find("appcert") ?? FindInCertKit();
+        SdkTools.Find("appcert") ?? FindInCertKit();
 
     internal static string? FindInCertKit()
     {

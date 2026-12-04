@@ -23,22 +23,34 @@ public sealed class DoctorChecksTests : IDisposable
         }
     }
 
-    private sealed class FakeProc : Infrastructure.IProcessRunner
+    private sealed class FakeProc : Core.IProcessRunner
     {
-        private readonly Func<string, string, Infrastructure.ProcessResult> _respond;
+        private readonly Func<string, string, Core.ProcessResult> _respond;
 
-        public FakeProc(Func<string, string, Infrastructure.ProcessResult> respond) => _respond = respond;
+        public FakeProc(Func<string, string, Core.ProcessResult> respond) => _respond = respond;
 
-        public Task<Infrastructure.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
+        public Task<Core.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
         {
             return Task.FromResult(_respond(exe, string.Join(" ", args)));
         }
     }
 
-    private static Infrastructure.ProcessResult Ok(string stdout) =>
+    private sealed class CancelingProc : Core.IProcessRunner
+    {
+        public Task<Core.ProcessResult> RunAsync(
+            string exe,
+            IReadOnlyList<string> args,
+            string? workingDirectory = null,
+            TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default,
+            IReadOnlyDictionary<string, string>? env = null) =>
+            Task.FromCanceled<Core.ProcessResult>(cancellationToken);
+    }
+
+    private static Core.ProcessResult Ok(string stdout) =>
         new(0, stdout, string.Empty, TimeSpan.FromMilliseconds(5));
 
-    private static Infrastructure.ProcessResult Fail(string stderr) =>
+    private static Core.ProcessResult Fail(string stderr) =>
         new(1, string.Empty, stderr, TimeSpan.FromMilliseconds(5));
 
     private Core.ProjectContext Ctx(
@@ -53,40 +65,40 @@ public sealed class DoctorChecksTests : IDisposable
         pairs.ToDictionary(p => p.K, p => p.V);
 
     [Fact]
-    public void DotnetSdk_PassFailError()
+    public async Task DotnetSdk_PassFailError()
     {
         var ok = new FakeProc((exe, args) => Ok("10.0.100 [C:\\dotnet]\n8.0.400 [C:\\dotnet]\n"));
-        Assert.Equal("pass", DoctorChecks.DotnetSdk(ok).Status);
+        Assert.Equal("pass", (await DoctorChecks.DotnetSdkAsync(ok)).Status);
 
         var missing = new FakeProc((exe, args) => Ok("8.0.400 [C:\\dotnet]\n"));
-        var miss = DoctorChecks.DotnetSdk(missing);
+        var miss = await DoctorChecks.DotnetSdkAsync(missing);
         Assert.Equal("fail", miss.Status);
         Assert.Contains("winget", miss.Fix, StringComparison.OrdinalIgnoreCase);
 
         var dead = new FakeProc((exe, args) => throw new InvalidOperationException("nope"));
-        Assert.Equal("fail", DoctorChecks.DotnetSdk(dead).Status);
+        Assert.Equal("fail", (await DoctorChecks.DotnetSdkAsync(dead)).Status);
     }
 
     [Fact]
-    public void DotnetRuntime_PassFail()
+    public async Task DotnetRuntime_PassFail()
     {
         var ok = new FakeProc((exe, args) => Ok("Microsoft.NETCore.App 10.0.0 [C:\\dotnet]\n"));
-        Assert.Equal("pass", DoctorChecks.DotnetRuntime(ok).Status);
+        Assert.Equal("pass", (await DoctorChecks.DotnetRuntimeAsync(ok)).Status);
 
         var missing = new FakeProc((exe, args) => Ok("Microsoft.NETCore.App 8.0.0 [C:\\dotnet]\n"));
-        Assert.Equal("fail", DoctorChecks.DotnetRuntime(missing).Status);
+        Assert.Equal("fail", (await DoctorChecks.DotnetRuntimeAsync(missing)).Status);
     }
 
     [Fact]
-    public void MsstoreCli_FoundAndMissing()
+    public async Task MsstoreCli_FoundAndMissing()
     {
         File.WriteAllText(Path.Combine(_tmp, "MSStore.exe"), "x");
         var ok = new FakeProc((exe, args) => Ok("0.4.3"));
-        var found = DoctorChecks.MsstoreCli(ok, [_tmp]);
+        var found = await DoctorChecks.MsstoreCliAsync(ok, [_tmp]);
         Assert.Equal("pass", found.Status);
         Assert.Contains("MSStore.exe", found.Detail, StringComparison.OrdinalIgnoreCase);
 
-        var missing = DoctorChecks.MsstoreCli(ok, [Path.Combine(_tmp, "empty")]);
+        var missing = await DoctorChecks.MsstoreCliAsync(ok, [Path.Combine(_tmp, "empty")]);
         Assert.Equal("warn", missing.Status);
         Assert.Contains("winget", missing.Fix);
     }
@@ -132,59 +144,61 @@ public sealed class DoctorChecksTests : IDisposable
     }
 
     [Fact]
-    public void HyperV_EnabledDisabledUnknown()
+    public async Task HyperV_EnabledDisabledUnknown()
     {
         var on = new FakeProc((exe, args) => Ok("Enabled"));
-        Assert.Equal("pass", DoctorChecks.HyperV(on).Status);
+        Assert.Equal("pass", (await DoctorChecks.HyperVAsync(on)).Status);
 
         var off = new FakeProc((exe, args) => Ok("Disabled"));
-        var offCheck = DoctorChecks.HyperV(off);
+        var offCheck = await DoctorChecks.HyperVAsync(off);
         Assert.Equal("warn", offCheck.Status);
         Assert.Contains("vm backend", offCheck.Fix);
 
         var dead = new FakeProc((exe, args) => throw new InvalidOperationException("denied"));
-        Assert.Equal("warn", DoctorChecks.HyperV(dead).Status);
+        Assert.Equal("warn", (await DoctorChecks.HyperVAsync(dead)).Status);
 
         var elevated = new FakeProc((exe, args) => Fail("Get-WindowsOptionalFeature : The requested operation requires elevation."));
-        var elevCheck = DoctorChecks.HyperV(elevated);
+        var elevCheck = await DoctorChecks.HyperVAsync(elevated);
         Assert.Equal("warn", elevCheck.Status);
         Assert.Contains("needs elevation", elevCheck.Detail);
         Assert.DoesNotContain("\n", elevCheck.Detail);
     }
 
     [Fact]
-    public void HyperV_FallsBackToRunningHypervisor()
+    public async Task HyperV_FallsBackToRunningHypervisor()
     {
         var runner = new FakeProc((exe, args) => exe == "sc.exe"
             ? Ok("SERVICE_NAME: vmcompute\n        STATE              : 4  RUNNING")
             : Fail("requires elevation"));
-        var check = DoctorChecks.HyperV(runner);
+        var check = await DoctorChecks.HyperVAsync(runner);
         Assert.Equal("pass", check.Status);
         Assert.Contains("hypervisor active", check.Detail);
     }
 
     [Fact]
-    public void Sandbox_FallsBackToInstalledLauncher()
+    public async Task Sandbox_FallsBackToInstalledLauncher()
     {
         var runner = new FakeProc((exe, args) => Fail("requires elevation"));
-        var found = DoctorChecks.Sandbox(runner, path => true);
+        var found = await DoctorChecks.SandboxAsync(runner, path => true);
         Assert.Equal("pass", found.Status);
         Assert.Contains("installed", found.Detail);
 
-        var missing = DoctorChecks.Sandbox(runner, path => false);
+        var missing = await DoctorChecks.SandboxAsync(runner, path => false);
         Assert.Equal("warn", missing.Status);
         Assert.Contains("needs elevation", missing.Detail);
     }
 
     [Fact]
-    public void VmExists_SkipPassWarn()
+    public async Task VmExists_SkipPassWarn()
     {
         var runner = new FakeProc((exe, args) => Ok("Lab"));
-        Assert.Equal("skip", DoctorChecks.VmExists(Ctx(vmName: "Lab"), runner, string.Empty, hyperVOn: false).Status);
-        Assert.Equal("pass", DoctorChecks.VmExists(Ctx(vmName: "Lab"), runner, string.Empty, hyperVOn: true).Status);
+        Assert.Equal("skip", (await DoctorChecks.VmExistsAsync(
+            Ctx(vmName: "Lab"), runner, string.Empty, hyperVOn: false)).Status);
+        Assert.Equal("pass", (await DoctorChecks.VmExistsAsync(
+            Ctx(vmName: "Lab"), runner, string.Empty, hyperVOn: true)).Status);
 
         var gone = new FakeProc((exe, args) => Ok(string.Empty));
-        var miss = DoctorChecks.VmExists(Ctx(vmName: "Lab"), gone, string.Empty, hyperVOn: true);
+        var miss = await DoctorChecks.VmExistsAsync(Ctx(vmName: "Lab"), gone, string.Empty, hyperVOn: true);
         Assert.Equal("warn", miss.Status);
         Assert.Contains("vm new", miss.Fix);
     }
@@ -224,17 +238,61 @@ public sealed class DoctorChecksTests : IDisposable
     }
 
     [Fact]
-    public void RunAll_HasTenChecksElevenWhenFull()
+    public async Task RunAll_HasTenChecksElevenWhenFull()
     {
         var runner = new FakeProc((exe, args) => Ok(string.Empty));
-        var slim = DoctorChecks.RunAll(Ctx(manifest: false), runner, string.Empty, string.Empty, full: false, k => null, () => []);
+        var slim = await DoctorChecks.RunAllAsync(
+            Ctx(manifest: false), runner, string.Empty, string.Empty, full: false, k => null, () => []);
         Assert.Equal(10, slim.Count);
         Assert.Equal(slim.Count, slim.Select(c => c.Id).Distinct(StringComparer.Ordinal).Count());
         Assert.All(slim, c => Assert.Contains(c.Status, new[] { "pass", "warn", "fail", "skip" }));
 
-        var full = DoctorChecks.RunAll(Ctx(manifest: false), runner, string.Empty, string.Empty, full: true, k => null, () => [],
-            loginProbe: () => new DoctorChecks.Check("portal-login", "pass", "stub", string.Empty));
+        var full = await DoctorChecks.RunAllAsync(
+            Ctx(manifest: false), runner, string.Empty, string.Empty, full: true, k => null, () => [],
+            loginProbe: _ => Task.FromResult(new DoctorChecks.Check("portal-login", "pass", "stub", string.Empty)));
         Assert.Equal(11, full.Count);
         Assert.Contains(full, c => c.Id == "portal-login");
+    }
+
+    [Fact]
+    public async Task PortalLogin_UsesInjectedProbe()
+    {
+        DoctorChecks.Check check = await DoctorChecks.PortalLoginAsync(
+            _ => Task.FromResult((true, "cloak")));
+
+        Assert.Equal(DoctorChecks.Pass, check.Status);
+        Assert.Equal("engine cloak.", check.Detail);
+    }
+
+    [Fact]
+    public async Task PortalLogin_ReportsProbeFailure()
+    {
+        DoctorChecks.Check check = await DoctorChecks.PortalLoginAsync(
+            _ => Task.FromException<(bool, string)>(new InvalidOperationException("probe unavailable")));
+
+        Assert.Equal(DoctorChecks.Warn, check.Status);
+        Assert.Contains("probe unavailable", check.Detail);
+    }
+
+    [Fact]
+    public async Task PortalLogin_PropagatesCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            DoctorChecks.PortalLoginAsync(
+                token => Task.FromCanceled<(bool, string)>(token), cts.Token));
+    }
+
+    [Fact]
+    public async Task RunAll_PropagatesProcessCancellation()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            DoctorChecks.RunAllAsync(
+                Ctx(), new CancelingProc(), string.Empty, string.Empty, full: false,
+                cancellationToken: cts.Token));
     }
 }

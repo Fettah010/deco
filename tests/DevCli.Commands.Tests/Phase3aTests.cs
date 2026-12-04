@@ -237,13 +237,13 @@ public sealed class MsstoreConfigTests
         Assert.Contains("--clientSecret <redacted>", joined);
     }
 
-    private sealed class FakeRunner : Infrastructure.IProcessRunner
+    private sealed class FakeRunner : Core.IProcessRunner
     {
-        private readonly Func<string, IReadOnlyList<string>, Infrastructure.ProcessResult> _respond;
+        private readonly Func<string, IReadOnlyList<string>, Core.ProcessResult> _respond;
 
-        public FakeRunner(Func<string, IReadOnlyList<string>, Infrastructure.ProcessResult> respond) => _respond = respond;
+        public FakeRunner(Func<string, IReadOnlyList<string>, Core.ProcessResult> respond) => _respond = respond;
 
-        public Task<Infrastructure.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null) =>
+        public Task<Core.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null) =>
             Task.FromResult(_respond(exe, args));
     }
 
@@ -256,7 +256,7 @@ public sealed class MsstoreConfigTests
         {
             string cli = Path.Combine(tmp, "msstore.exe");
             File.WriteAllBytes(cli, [0]);
-            var runner = new FakeRunner((exe, args) => new Infrastructure.ProcessResult(0, "Microsoft Store Developer CLI 1.0", string.Empty, TimeSpan.Zero));
+            var runner = new FakeRunner((exe, args) => new Core.ProcessResult(0, "Microsoft Store Developer CLI 1.0", string.Empty, TimeSpan.Zero));
             Assert.Equal(cli, MsstoreConfig.FindCli(runner, [tmp]));
         }
         finally
@@ -274,7 +274,7 @@ public sealed class MsstoreConfigTests
         {
             string fake = Path.Combine(tmp, "msstore.exe");
             File.WriteAllBytes(fake, [0]);
-            var badRunner = new FakeRunner((exe, args) => new Infrastructure.ProcessResult(1, string.Empty, "nope", TimeSpan.Zero));
+            var badRunner = new FakeRunner((exe, args) => new Core.ProcessResult(1, string.Empty, "nope", TimeSpan.Zero));
             Assert.Null(MsstoreConfig.FindCli(badRunner, [tmp]));
             Assert.Null(MsstoreConfig.FindCli(badRunner, [Path.Combine(tmp, "empty")]));
         }

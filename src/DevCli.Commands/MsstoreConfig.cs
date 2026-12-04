@@ -24,28 +24,13 @@ public static class MsstoreConfig
     /// Finds the real Developer CLI on PATH and rejects impostors (e.g. the
     /// inbox MSStore.exe app): the candidate must answer --version with exit 0.
     /// </summary>
-    public static string? FindCli(Infrastructure.IProcessRunner runner, string[] pathDirs)
+    public static string? FindCli(Core.IProcessRunner runner, string[] pathDirs)
     {
-        foreach (string dir in pathDirs)
+        foreach (string candidate in ExistingCliCandidates(pathDirs))
         {
-            string candidate;
             try
             {
-                candidate = Path.Combine(dir.Trim(), "msstore.exe");
-            }
-            catch
-            {
-                continue;
-            }
-
-            if (!File.Exists(candidate))
-            {
-                continue;
-            }
-
-            try
-            {
-                Infrastructure.ProcessResult r = runner.RunAsync(
+                Core.ProcessResult r = runner.RunAsync(
                     candidate, ["--version"], timeout: TimeSpan.FromSeconds(30))
                     .GetAwaiter().GetResult();
                 if (r.ExitCode == 0 && !string.IsNullOrWhiteSpace(r.StdOut + r.StdErr))
@@ -62,12 +47,63 @@ public static class MsstoreConfig
         return null;
     }
 
+    public static async Task<string?> FindCliAsync(
+        Core.IProcessRunner runner,
+        string[] pathDirs,
+        CancellationToken cancellationToken = default)
+    {
+        foreach (string candidate in ExistingCliCandidates(pathDirs))
+        {
+            try
+            {
+                Core.ProcessResult r = await runner.RunAsync(
+                    candidate, ["--version"], timeout: TimeSpan.FromSeconds(30),
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                if (r.ExitCode == 0 && !string.IsNullOrWhiteSpace(r.StdOut + r.StdErr))
+                {
+                    return candidate;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch
+            {
+                // Try the next candidate.
+            }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> ExistingCliCandidates(string[] pathDirs)
+    {
+        foreach (string dir in pathDirs)
+        {
+            string candidate;
+            try
+            {
+                candidate = Path.Combine(dir.Trim(), "msstore.exe");
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (File.Exists(candidate))
+            {
+                yield return candidate;
+            }
+        }
+    }
+
     /// <summary>
     /// FindCli that throws instead of returning null. The message matches the
     /// historical call-site text byte-for-byte in plain mode. Tested.
     /// </summary>
     public static string RequireCli(
-        Infrastructure.IProcessRunner runner,
+        Core.IProcessRunner runner,
         string? purpose = null)
     {
         string? cli = FindCli(runner,

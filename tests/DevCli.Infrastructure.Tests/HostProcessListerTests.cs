@@ -1,3 +1,4 @@
+using DevCli.Core;
 using DevCli.Infrastructure;
 
 namespace DevCli.Infrastructure.Tests;

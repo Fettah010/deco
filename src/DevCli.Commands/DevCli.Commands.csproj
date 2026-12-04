@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DevCli.Core\DevCli.Core.csproj" />
-    <ProjectReference Include="..\DevCli.Infrastructure\DevCli.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -150,16 +150,16 @@ public static class StoreShots
         {
             foreach (var p in e.EnumerateObject())
             {
-                if (p.Value.ValueKind == JsonValueKind.String)
+                if (StoreJson.ReadString(p.Value) is string value)
                 {
-                    env[p.Name] = p.Value.GetString() ?? string.Empty;
+                    env[p.Name] = value;
                 }
             }
         }
 
         return new ShotLaunch(
-            l.TryGetProperty("exe", out JsonElement x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null,
-            l.TryGetProperty("args", out JsonElement a) && a.ValueKind == JsonValueKind.String ? a.GetString() ?? string.Empty : string.Empty,
+            StoreJson.ReadString(l, "exe"),
+            StoreJson.ReadString(l, "args") ?? string.Empty,
             env);
     }
 
@@ -173,12 +173,9 @@ public static class StoreShots
 
         foreach (var s in arr.EnumerateArray())
         {
-            string action = (s.TryGetProperty("action", out JsonElement a) && a.ValueKind == JsonValueKind.String
-                ? a.GetString() ?? string.Empty : string.Empty).Trim().ToLowerInvariant();
-            string target = s.TryGetProperty("target", out JsonElement t) && t.ValueKind == JsonValueKind.String
-                ? t.GetString() ?? string.Empty : string.Empty;
-            string text = s.TryGetProperty("text", out JsonElement x) && x.ValueKind == JsonValueKind.String
-                ? x.GetString() ?? string.Empty : string.Empty;
+            string action = (StoreJson.ReadString(s, "action") ?? string.Empty).Trim().ToLowerInvariant();
+            string target = StoreJson.ReadString(s, "target") ?? string.Empty;
+            string text = StoreJson.ReadString(s, "text") ?? string.Empty;
             int timeout = s.TryGetProperty("timeoutSec", out JsonElement to) && to.ValueKind == JsonValueKind.Number
                 ? to.GetInt32() : 30;
             timeout = Math.Clamp(timeout, 1, 300);

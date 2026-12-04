@@ -16,48 +16,60 @@ public static class DoctorChecks
 
     public sealed record Check(string Id, string Status, string Detail, string Fix);
 
-    public static List<Check> RunAll(
+    public static async Task<List<Check>> RunAllAsync(
         Core.ProjectContext ctx,
-        Infrastructure.IProcessRunner runner,
+        Core.IProcessRunner runner,
         string vmFlag,
         string userFlag,
         bool full,
         Func<string, string?>? envLookup = null,
         Func<string[]>? pathDirs = null,
-        Func<Check>? loginProbe = null)
+        Func<CancellationToken, Task<Check>>? loginProbe = null,
+        CancellationToken cancellationToken = default)
     {
+        if (full && loginProbe is null)
+        {
+            throw new ArgumentNullException(nameof(loginProbe), "Full doctor checks require a portal-login probe.");
+        }
+
         envLookup ??= Environment.GetEnvironmentVariable;
         pathDirs ??= () => (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         var checks = new List<Check>
         {
-            DotnetSdk(runner),
-            DotnetRuntime(runner),
-            MsstoreCli(runner, pathDirs()),
+            await DotnetSdkAsync(runner, cancellationToken).ConfigureAwait(false),
+            await DotnetRuntimeAsync(runner, cancellationToken).ConfigureAwait(false),
+            await MsstoreCliAsync(runner, pathDirs(), cancellationToken).ConfigureAwait(false),
             EntraEnv(envLookup),
             Manifest(ctx),
             CaptureVm(ctx, vmFlag, userFlag),
             PortalProfile(ctx),
         };
-        Check hyper = HyperV(runner);
+        Check hyper = await HyperVAsync(runner, cancellationToken).ConfigureAwait(false);
         checks.Add(hyper);
-        checks.Add(Sandbox(runner));
-        checks.Add(VmExists(ctx, runner, vmFlag, hyper.Status == Pass));
+        checks.Add(await SandboxAsync(runner, cancellationToken: cancellationToken).ConfigureAwait(false));
+        checks.Add(await VmExistsAsync(ctx, runner, vmFlag, hyper.Status == Pass, cancellationToken)
+            .ConfigureAwait(false));
         if (full)
         {
-            checks.Add(loginProbe is null ? PortalLogin(ctx) : loginProbe());
+            checks.Add(await loginProbe!(cancellationToken).ConfigureAwait(false));
         }
 
         return checks;
     }
 
-    public static Check DotnetSdk(Infrastructure.IProcessRunner runner)
+    public static async Task<Check> DotnetSdkAsync(
+        Core.IProcessRunner runner, CancellationToken cancellationToken = default)
     {
-        Infrastructure.ProcessResult r;
+        Core.ProcessResult r;
         try
         {
-            r = runner.RunAsync("dotnet", ["--list-sdks"], timeout: TimeSpan.FromSeconds(60))
-                .GetAwaiter().GetResult();
+            r = await runner.RunAsync("dotnet", ["--list-sdks"], timeout: TimeSpan.FromSeconds(60),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -73,13 +85,18 @@ public static class DoctorChecks
                 "Install the .NET 10 SDK (winget install Microsoft.DotNet.SDK.10).");
     }
 
-    public static Check DotnetRuntime(Infrastructure.IProcessRunner runner)
+    public static async Task<Check> DotnetRuntimeAsync(
+        Core.IProcessRunner runner, CancellationToken cancellationToken = default)
     {
-        Infrastructure.ProcessResult r;
+        Core.ProcessResult r;
         try
         {
-            r = runner.RunAsync("dotnet", ["--list-runtimes"], timeout: TimeSpan.FromSeconds(60))
-                .GetAwaiter().GetResult();
+            r = await runner.RunAsync("dotnet", ["--list-runtimes"], timeout: TimeSpan.FromSeconds(60),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -95,12 +112,17 @@ public static class DoctorChecks
                 "Install the .NET 10 runtime (winget install Microsoft.DotNet.Runtime.10).");
     }
 
-    public static Check MsstoreCli(Infrastructure.IProcessRunner runner, string[] pathDirs)
+    public static async Task<Check> MsstoreCliAsync(
+        Core.IProcessRunner runner, string[] pathDirs, CancellationToken cancellationToken = default)
     {
         string? cli = null;
         try
         {
-            cli = MsstoreConfig.FindCli(runner, pathDirs);
+            cli = await MsstoreConfig.FindCliAsync(runner, pathDirs, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -155,7 +177,7 @@ public static class DoctorChecks
 
     public static Check PortalProfile(Core.ProjectContext ctx)
     {
-        string dir = Infrastructure.PortalSession.DefaultProfileDir(ctx.AppId);
+        string dir = Core.CliPaths.DefaultPortalProfileDir(ctx.AppId);
         bool ready = false;
         try
         {
@@ -171,10 +193,12 @@ public static class DoctorChecks
                 "Run `deco store portal-auth` once (headed sign-in, session is reused).");
     }
 
-    public static Check HyperV(Infrastructure.IProcessRunner runner)
+    public static async Task<Check> HyperVAsync(
+        Core.IProcessRunner runner, CancellationToken cancellationToken = default)
     {
         const string fix = "Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All (elevated). Only needed for the vm backend.";
-        Check dism = WindowsFeature(runner, "hyperv", "Microsoft-Hyper-V-All", fix);
+        Check dism = await WindowsFeatureAsync(
+            runner, "hyperv", "Microsoft-Hyper-V-All", fix, cancellationToken).ConfigureAwait(false);
         if (dism.Status == Pass || !dism.Detail.Contains("needs elevation", StringComparison.OrdinalIgnoreCase))
         {
             return dism;
@@ -183,12 +207,16 @@ public static class DoctorChecks
         // Non-elevated fallback: a running hypervisor proves the platform.
         try
         {
-            Infrastructure.ProcessResult r = runner.RunAsync("sc.exe", ["query", "vmcompute"],
-                timeout: TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+            Core.ProcessResult r = await runner.RunAsync("sc.exe", ["query", "vmcompute"],
+                timeout: TimeSpan.FromSeconds(30), cancellationToken: cancellationToken).ConfigureAwait(false);
             if ((r.StdOut + "\n" + r.StdErr).Contains("RUNNING", StringComparison.OrdinalIgnoreCase))
             {
                 return new Check("hyperv", Pass, "hypervisor active (feature state unverified without elevation).", string.Empty);
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch
         {
@@ -197,10 +225,14 @@ public static class DoctorChecks
         return dism;
     }
 
-    public static Check Sandbox(Infrastructure.IProcessRunner runner, Func<string, bool>? fileExists = null)
+    public static async Task<Check> SandboxAsync(
+        Core.IProcessRunner runner,
+        Func<string, bool>? fileExists = null,
+        CancellationToken cancellationToken = default)
     {
         const string fix = "Enable the Windows Sandbox feature (Pro/Enterprise/Education) if you want the sandbox backend.";
-        Check dism = WindowsFeature(runner, "sandbox", "Containers-DisposableClientVM", fix);
+        Check dism = await WindowsFeatureAsync(
+            runner, "sandbox", "Containers-DisposableClientVM", fix, cancellationToken).ConfigureAwait(false);
         if (dism.Status == Pass || !dism.Detail.Contains("needs elevation", StringComparison.OrdinalIgnoreCase))
         {
             return dism;
@@ -210,7 +242,7 @@ public static class DoctorChecks
         fileExists ??= File.Exists;
         try
         {
-            if (fileExists(Infrastructure.SandboxRunner.SandboxExe))
+            if (fileExists(Core.CliPaths.WindowsSandboxExe))
             {
                 return new Check("sandbox", Pass, "installed (first boot activates; state unverified without elevation).", string.Empty);
             }
@@ -222,15 +254,24 @@ public static class DoctorChecks
         return dism;
     }
 
-    public static Check WindowsFeature(Infrastructure.IProcessRunner runner, string id, string feature, string fix)
+    public static async Task<Check> WindowsFeatureAsync(
+        Core.IProcessRunner runner,
+        string id,
+        string feature,
+        string fix,
+        CancellationToken cancellationToken = default)
     {
-        Infrastructure.ProcessResult r;
+        Core.ProcessResult r;
         try
         {
-            r = runner.RunAsync("powershell.exe",
+            r = await runner.RunAsync("powershell.exe",
                 ["-NoProfile", "-Command",
                     $"Get-WindowsOptionalFeature -Online -FeatureName {feature} | Select-Object -ExpandProperty State"],
-                timeout: TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
+                timeout: TimeSpan.FromSeconds(60), cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -253,8 +294,12 @@ public static class DoctorChecks
         return new Check(id, Warn, $"{feature} state: {OneLine(state)}.", fix);
     }
 
-    public static Check VmExists(
-        Core.ProjectContext ctx, Infrastructure.IProcessRunner runner, string vmFlag, bool hyperVOn)
+    public static async Task<Check> VmExistsAsync(
+        Core.ProjectContext ctx,
+        Core.IProcessRunner runner,
+        string vmFlag,
+        bool hyperVOn,
+        CancellationToken cancellationToken = default)
     {
         if (!hyperVOn)
         {
@@ -263,13 +308,17 @@ public static class DoctorChecks
 
         string vm = VmConfig.ResolveName(vmFlag, ctx.VmName);
         string esc = vm.Replace("'", "''", StringComparison.Ordinal);
-        Infrastructure.ProcessResult r;
+        Core.ProcessResult r;
         try
         {
-            r = runner.RunAsync("powershell.exe",
+            r = await runner.RunAsync("powershell.exe",
                 ["-NoProfile", "-Command",
                     $"Get-VM -Name '{esc}' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name"],
-                timeout: TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
+                timeout: TimeSpan.FromSeconds(60), cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -283,17 +332,21 @@ public static class DoctorChecks
                 "Build it (`deco vm new --dry-run`, elevated) or pin another name.");
     }
 
-    public static Check PortalLogin(Core.ProjectContext ctx)
+    public static async Task<Check> PortalLoginAsync(
+        Func<CancellationToken, Task<(bool LoggedIn, string Engine)>> probe,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            var result = Infrastructure.PortalSession.EnsureLoggedInAsync(
-                Infrastructure.PortalSession.DefaultProfileDir(ctx.AppId),
-                headed: false, timeoutSec: 60, log: null).GetAwaiter().GetResult();
+            var result = await probe(cancellationToken).ConfigureAwait(false);
             return result.LoggedIn
                 ? new Check("portal-login", Pass, $"engine {result.Engine}.", string.Empty)
                 : new Check("portal-login", Warn, "Headless session is not logged in.",
                     "Run `deco store portal-auth` once (headed sign-in, session is reused).");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

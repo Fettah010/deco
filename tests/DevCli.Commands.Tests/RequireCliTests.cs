@@ -30,7 +30,7 @@ public sealed class RequireCliTests : IDisposable
         try
         {
             Environment.SetEnvironmentVariable("PATH", _tmp);
-            var fake = new FakeProc(_ => new Infrastructure.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
+            var fake = new FakeProc(_ => new Core.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
             var ex = Assert.Throws<Core.DecoException>(() => MsstoreConfig.RequireCli(fake));
             Assert.Equal("msstore-missing", ex.Reason);
             Assert.Equal(Core.ExitCodes.UsageOrAuthNeeded, ex.ExitCode);
@@ -49,7 +49,7 @@ public sealed class RequireCliTests : IDisposable
         try
         {
             Environment.SetEnvironmentVariable("PATH", _tmp);
-            var fake = new FakeProc(_ => new Infrastructure.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
+            var fake = new FakeProc(_ => new Core.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
             var ex = Assert.Throws<Core.DecoException>(() => MsstoreConfig.RequireCli(fake, "API read-back baseline needs it"));
             Assert.Contains("API read-back baseline needs it", ex.Message);
         }
@@ -70,8 +70,8 @@ public sealed class RequireCliTests : IDisposable
             File.WriteAllText(exe, "x");
             var fake = new FakeProc(e =>
                 e.EndsWith("msstore.exe", StringComparison.OrdinalIgnoreCase)
-                    ? new Infrastructure.ProcessResult(0, "0.4.3", string.Empty, TimeSpan.FromMilliseconds(5))
-                    : new Infrastructure.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
+                    ? new Core.ProcessResult(0, "0.4.3", string.Empty, TimeSpan.FromMilliseconds(5))
+                    : new Core.ProcessResult(1, string.Empty, "nope", TimeSpan.FromMilliseconds(5)));
             Assert.Equal(exe, MsstoreConfig.RequireCli(fake));
         }
         finally
@@ -80,13 +80,13 @@ public sealed class RequireCliTests : IDisposable
         }
     }
 
-    private sealed class FakeProc : Infrastructure.IProcessRunner
+    private sealed class FakeProc : Core.IProcessRunner
     {
-        private readonly Func<string, Infrastructure.ProcessResult> _respond;
+        private readonly Func<string, Core.ProcessResult> _respond;
 
-        public FakeProc(Func<string, Infrastructure.ProcessResult> respond) => _respond = respond;
+        public FakeProc(Func<string, Core.ProcessResult> respond) => _respond = respond;
 
-        public Task<Infrastructure.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
+        public Task<Core.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
         {
             return Task.FromResult(_respond(exe));
         }

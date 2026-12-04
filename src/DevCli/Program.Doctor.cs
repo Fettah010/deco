@@ -5,8 +5,15 @@ using DevCli.Infrastructure;
 
 static partial class Program
 {
-    private static int RunDoctor(string? project, string verbosity, string format, bool noAnsi,
-        string vm, string user, bool full)
+    private static async Task<int> RunDoctorAsync(
+        string? project,
+        string verbosity,
+        string format,
+        bool noAnsi,
+        string vm,
+        string user,
+        bool full,
+        CancellationToken cancellationToken)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -27,7 +34,18 @@ static partial class Program
         }
 
         IProcessRunner runner = new ProcessRunner();
-        List<DoctorChecks.Check> checks = DoctorChecks.RunAll(ctx, runner, vm, user, full);
+        List<DoctorChecks.Check> checks = await DoctorChecks.RunAllAsync(
+            ctx, runner, vm, user, full,
+            loginProbe: full
+                ? async ct => await DoctorChecks.PortalLoginAsync(async token =>
+                {
+                    PortalSession.SessionResult result = await PortalSession.EnsureLoggedInAsync(
+                        PortalSession.DefaultProfileDir(ctx.AppId),
+                        headed: false, timeoutSec: 60, log: null, ct: token).ConfigureAwait(false);
+                    return (result.LoggedIn, result.Engine);
+                }, ct).ConfigureAwait(false)
+                : null,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (format == "json")
         {

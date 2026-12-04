@@ -43,6 +43,12 @@ public static class StoreJson
     public static string Sha256Text(string text) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
+    public static string? ReadString(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    public static string? ReadString(JsonElement parent, string propertyName) =>
+        parent.TryGetProperty(propertyName, out JsonElement value) ? ReadString(value) : null;
+
     public static string RequireString(JsonElement obj, string name, string path)
     {
         if (obj.ValueKind != JsonValueKind.Object

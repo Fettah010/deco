@@ -161,7 +161,7 @@ public sealed class CertWatchTests : IDisposable
     [Fact]
     public async Task RegisterTask_BuildsHourlySchtasks()
     {
-        var fake = new FakeProc(_ => new Infrastructure.ProcessResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5)));
+        var fake = new FakeProc(_ => new Core.ProcessResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5)));
         await StoreCertWatch.RegisterTaskAsync(fake, "deco.exe", [], "9ABCDEF12345", 55, TimeSpan.FromSeconds(5));
         string call = Assert.Single(fake.Calls);
         Assert.StartsWith("schtasks.exe ", call);
@@ -174,7 +174,7 @@ public sealed class CertWatchTests : IDisposable
     [Fact]
     public async Task UnregisterTask_DeletesByName()
     {
-        var fake = new FakeProc(_ => new Infrastructure.ProcessResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5)));
+        var fake = new FakeProc(_ => new Core.ProcessResult(0, string.Empty, string.Empty, TimeSpan.FromMilliseconds(5)));
         await StoreCertWatch.UnregisterTaskAsync(fake, "9ABCDEF12345", TimeSpan.FromSeconds(5));
         string call = Assert.Single(fake.Calls);
         Assert.Contains("/delete", call);
@@ -189,15 +189,15 @@ public sealed class CertWatchTests : IDisposable
         Assert.NotNull(pre);
     }
 
-    private sealed class FakeProc : Infrastructure.IProcessRunner
+    private sealed class FakeProc : Core.IProcessRunner
     {
-        private readonly Func<string, Infrastructure.ProcessResult> _respond;
+        private readonly Func<string, Core.ProcessResult> _respond;
 
         public List<string> Calls { get; } = [];
 
-        public FakeProc(Func<string, Infrastructure.ProcessResult> respond) => _respond = respond;
+        public FakeProc(Func<string, Core.ProcessResult> respond) => _respond = respond;
 
-        public Task<Infrastructure.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
+        public Task<Core.ProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? workingDirectory = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default, IReadOnlyDictionary<string, string>? env = null)
         {
             Calls.Add(exe + " " + string.Join(" ", args));
             return Task.FromResult(_respond(exe));

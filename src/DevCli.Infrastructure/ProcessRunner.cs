@@ -1,25 +1,7 @@
 using System.Diagnostics;
+using DevCli.Core;
 
 namespace DevCli.Infrastructure;
-
-/// <summary>Outcome of one child process. StdOut/StdErr are captured fully (no live streaming in Phase 2a).</summary>
-public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr, TimeSpan Duration);
-
-/// <summary>
-/// Argument-list-only process execution (never shell strings — paths like
-/// "VS studio projects" stay safe). All external tools (dotnet, vpk, gh,
-/// makeappx, git) go through this seam so handlers stay unit-testable.
-/// </summary>
-public interface IProcessRunner
-{
-    Task<ProcessResult> RunAsync(
-        string exe,
-        IReadOnlyList<string> args,
-        string? workingDirectory = null,
-        TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default,
-        IReadOnlyDictionary<string, string>? env = null);
-}
 
 public sealed class ProcessRunner : IProcessRunner
 {
@@ -88,15 +70,23 @@ public sealed class ProcessRunner : IProcessRunner
         {
             await proc.WaitForExitAsync(cts.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
             try
             {
-                proc.Kill(entireProcessTree: true);
+                if (!proc.HasExited)
+                {
+                    proc.Kill(entireProcessTree: true);
+                }
             }
             catch
             {
-                // Best effort; the timeout error below is what matters.
+                // Best effort; preserve the cancellation or timeout as the primary error.
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
 
             throw new Core.DecoException(

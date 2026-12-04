@@ -76,6 +76,44 @@ public sealed class ShotPlanV2Tests : IDisposable
         Assert.Equal(new StoreShots.ShotStep("wait", "", "", 5), plan.Shots[0].Steps[4]);
     }
 
+    [Theory]
+    [InlineData("\"launch\":{\"env\":{\"MYAPP_THEME\":\"Dark\",\"EMPTY\":\"\",\"NULL\":null,\"NUMBER\":1}},")]
+    [InlineData("\"launch\":{\"exe\":null,\"args\":false,\"env\":{\"MYAPP_THEME\":\"Dark\",\"EMPTY\":\"\",\"NULL\":null,\"NUMBER\":1}},")]
+    public void V2MissingOrNonStringLaunchValuesUseDefaults(string launch)
+    {
+        var plan = StoreShots.LoadPlan(WritePlan("2", string.Empty, launch), ["en-US"]);
+
+        Assert.NotNull(plan.Launch);
+        Assert.Null(plan.Launch.Exe);
+        Assert.Equal(string.Empty, plan.Launch.Args);
+        Assert.Equal(2, plan.Launch.Env.Count);
+        Assert.Equal("Dark", plan.Launch.Env["MYAPP_THEME"]);
+        Assert.Equal(string.Empty, plan.Launch.Env["EMPTY"]);
+    }
+
+    [Fact]
+    public void V2NonStringStepTextValuesUseEmptyDefaults()
+    {
+        string steps = """
+            ,"steps":[{"action":"wait","target":42,"text":null}]
+            """;
+        var plan = StoreShots.LoadPlan(WritePlan("2", steps), ["en-US"]);
+
+        Assert.Equal(new StoreShots.ShotStep("wait", string.Empty, string.Empty, 30), plan.Shots[0].Steps.Single());
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("17")]
+    [InlineData("{}")]
+    public void V2NonStringStepActionIsRejectedAsInvalid(string action)
+    {
+        string steps = @",""steps"":[{""action"":" + action + @"}]";
+        var ex = Assert.Throws<Core.DecoException>(() => StoreShots.LoadPlan(WritePlan("2", steps), ["en-US"]));
+
+        Assert.Equal("shots-plan-step", ex.Reason);
+    }
+
     [Fact]
     public void V2_ClampsTimeouts()
     {

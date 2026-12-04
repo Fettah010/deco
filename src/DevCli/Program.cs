@@ -58,14 +58,15 @@ static partial class Program
         doctor.Options.Add(dUser);
         doctor.Options.Add(dFull);
         root.Subcommands.Add(doctor);
-        doctor.SetAction((ParseResult pr) => RunDoctor(
+        doctor.SetAction((ParseResult pr, CancellationToken cancellationToken) => RunDoctorAsync(
             pr.GetValue(projectOption),
             pr.GetValue(verbosityOption) ?? "normal",
             pr.GetValue(formatOption) ?? "table",
             pr.GetValue(noAnsiOption),
             pr.GetValue(dVm) ?? string.Empty,
             pr.GetValue(dUser) ?? string.Empty,
-            pr.GetValue(dFull)));
+            pr.GetValue(dFull),
+            cancellationToken));
 
         var init = new Command("init", "Initialize a repo for deco (writes .devcli.json + Scripts/dev.ps1). E.g. deco init --app-id MyApp --locales en-US,fr-FR");
         var iAppId = new Option<string>("--app-id") { Description = "App ID (default: manifest, csproj, or folder name)." };

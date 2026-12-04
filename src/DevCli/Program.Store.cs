@@ -601,7 +601,8 @@ static partial class Program
             }
 
             using var manifestDoc = StoreJson.Load(Path.Combine(candidate, "screenshot-manifest.json"), "Screenshot manifest");
-            (string gallery, string summary, string? baselineVer) = BuildReviewForCandidate(ctx, version, candidate, manifestDoc.RootElement);
+            (string gallery, string summary, string? baselineVer) =
+                StoreReviewWorkflow.Build(ctx, version, candidate, manifestDoc.RootElement);
 
             Console.WriteLine($"Review gallery: {gallery}");
             Console.WriteLine($"Review summary: {summary}");
@@ -632,125 +633,6 @@ static partial class Program
             return ExitCodes.Error;
         }
     }
-
-    private static (string Gallery, string Summary, string? Baseline) BuildReviewForCandidate(
-        ProjectContext ctx, string version, string candidate, System.Text.Json.JsonElement manifestRoot)
-    {
-        var locales = manifestRoot.GetProperty("locales").EnumerateArray()
-            .Select(e => e.GetString() ?? string.Empty).ToList();
-
-        string listingSource = ctx.ListingSourceDir;
-        var listingText = new List<(string Locale, string Description, string Short, List<string> Features, string Notes, List<string> Missing)>();
-        foreach (string loc in locales)
-        {
-            var missing = new List<string>();
-            string description = string.Empty, shortDesc = string.Empty, notes = string.Empty;
-            var features = new List<string>();
-            string lp = Path.Combine(listingSource, loc, "listing.json");
-            if (File.Exists(lp))
-            {
-                using var ldoc = StoreJson.Load(lp, "Listing");
-                description = ReviewStr(ldoc.RootElement, "description");
-                shortDesc = ReviewStr(ldoc.RootElement, "shortDescription");
-                if (ldoc.RootElement.TryGetProperty("productFeatures", out var feats))
-                {
-                    features.AddRange(feats.EnumerateArray().Select(f => ReviewStr(f, "text")));
-                }
-            }
-            else
-            {
-                missing.Add("listing.json");
-            }
-
-            string np = Path.Combine(listingSource, "release-notes", version, loc + ".json");
-            if (File.Exists(np))
-            {
-                using var ndoc = StoreJson.Load(np, "Release notes");
-                notes = ReviewStr(ndoc.RootElement, "whatsNew");
-            }
-            else
-            {
-                missing.Add("release-notes");
-            }
-
-            listingText.Add((loc, description, shortDesc, features, notes, missing));
-        }
-
-        StoreReview.Baseline? baseline = null;
-        string storeRoot = ctx.StoreDir;
-        if (Directory.Exists(storeRoot))
-        {
-            foreach (string dir in Directory.GetDirectories(storeRoot)
-                .Where(d => Path.GetFileName(d) != version)
-                .OrderByDescending(d => Directory.GetLastWriteTimeUtc(d)))
-            {
-                string bm = Path.Combine(dir, "screenshot-manifest.json");
-                if (File.Exists(bm))
-                {
-                    try
-                    {
-                        var bdoc = StoreJson.Load(bm, "Baseline manifest");
-                        baseline = new StoreReview.Baseline(Path.GetFileName(dir), bdoc.RootElement.Clone());
-                        bdoc.Dispose();
-                        break;
-                    }
-                    catch
-                    {
-                        // Skip unreadable baselines.
-                    }
-                }
-            }
-        }
-
-        System.Text.Json.JsonElement? pipeline = null;
-        string? pipelineName = null;
-        string msixDir = ctx.MsixDir;
-        System.Text.Json.JsonDocument? pipelineDoc = null;
-        if (Directory.Exists(msixDir))
-        {
-            foreach (string cand in Directory.GetFiles(msixDir, "release-manifest-*.json")
-                .OrderByDescending(f => File.GetLastWriteTimeUtc(f)))
-            {
-                try
-                {
-                    var doc = StoreJson.Load(cand, "Pipeline manifest");
-                    string v = doc.RootElement.TryGetProperty("version", out var vv) && vv.ValueKind == System.Text.Json.JsonValueKind.String
-                        ? vv.GetString() ?? string.Empty : string.Empty;
-                    if (v == version)
-                    {
-                        pipelineDoc = doc;
-                        pipeline = doc.RootElement.Clone();
-                        doc.Dispose();
-                        pipelineName = Path.GetFileName(cand);
-                        break;
-                    }
-
-                    doc.Dispose();
-                }
-                catch
-                {
-                    // Skip unreadable manifests.
-                }
-            }
-        }
-
-        try
-        {
-            StoreShots.WriteReviewAssets(candidate, manifestRoot, locales);
-            StoreReview.Build(ctx.AppId, version, candidate, ctx.RepoRoot, listingText, baseline, pipeline, pipelineName);
-        }
-        finally
-        {
-            pipelineDoc?.Dispose();
-        }
-
-        return (Path.Combine(candidate, "review", "index.html"),
-            Path.Combine(candidate, "review", "index.json"),
-            baseline?.Version);
-    }
-
-    private static string ReviewStr(System.Text.Json.JsonElement e, string n) =>
-        e.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
     private static int RunStorePlan(string? project, string verbosity, string format, bool noAnsi,
         string snapshot, string bundlePath, string candidate, string version,
