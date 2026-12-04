@@ -2,11 +2,28 @@
 
 All notable changes to `deco` (DevEcosystem Commander).
 
-## [0.0.1] - 2026-10-08 — Phase 0 (foundation)
+> Version rule: **v0.1.0 = the full plan implemented** (all command domains
+> shipped). Until then, phase milestones ship as v0.0.x.
+> Phase map: v0.0.1 = Phase 0 through v0.0.8 = Phase 3d; v0.0.9 = Phase 4.
 
-> Version rule: **v0.1.0 = the full plan implemented**
-> (all command domains shipped). Until then, Phase milestones ship as
-> v0.0.x: v0.0.1 = Phase 0 … v0.0.8 = Phase 3d, v0.0.9 = Phase 4. v0.1.0 = full plan.
+## [0.4.0] - 2026-12-05 — sandbox resilience and diagnostics
+
+### Added
+
+- `deco sandbox diagnose`: dependency-free boot probe for the guest
+  environment, resolution, and windows, with optional app launch and FlaUI
+  tree output for ScreenshotPlan authoring.
+- WACK failure policies (`strict`, `required-only`, `report-only`) with
+  required, optional, and unclassified test counts in text and JSON output.
+
+### Improved
+
+- Silent Sandbox boots retry by default, but only when the guest produced no
+  output; retries never hide a guest verdict.
+- Completed Sandbox runs retain a `result.json` summary so `sandbox status`
+  can report completion after temporary stage cleanup.
+- WACK resolves relative package paths from the current directory and then
+  the project root, and reports the normalized path and current directory.
 
 ## [0.3.0] - 2026-10-13 — sandbox capture MVP
 

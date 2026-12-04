@@ -1256,6 +1256,7 @@ static partial class Program
         var scRunId = new Option<string>("--run-id") { Description = "Pin the run id (default: timestamp; used by status)." };
         var scForeground = new Option<bool>("--foreground") { Description = "Keep the Sandbox window up (default: minimized so you can work)." };
         var scVgpu = new Option<bool>("--vgpu") { Description = "Use paravirtualized GPU (default: WARP software rendering — slower but reliable)." };
+        var scRetries = new Option<int>("--retries") { Description = "Silent-boot retries, 0-5 (default: 2)." };
         sbCapture.Options.Add(scExe);
         sbCapture.Options.Add(scMsix);
         sbCapture.Options.Add(scPlan);
@@ -1271,6 +1272,7 @@ static partial class Program
         sbCapture.Options.Add(scRunId);
         sbCapture.Options.Add(scForeground);
         sbCapture.Options.Add(scVgpu);
+        sbCapture.Options.Add(scRetries);
         sandbox.Subcommands.Add(sbCapture);
         sbCapture.SetAction((ParseResult pr) => RunSandboxCapture(
             pr.GetValue(projectOption),
@@ -1291,7 +1293,8 @@ static partial class Program
             pr.GetValue(scDetach),
             pr.GetValue(scRunId) ?? string.Empty,
             pr.GetValue(scForeground),
-            pr.GetValue(scVgpu)));
+            pr.GetValue(scVgpu),
+            pr.GetValue(scRetries)));
 
         var sbKill = new Command("kill", "Close any running Sandbox (frees the single-session slot). E.g. deco sandbox kill");
         sandbox.Subcommands.Add(sbKill);
@@ -1309,6 +1312,41 @@ static partial class Program
             pr.GetValue(formatOption) ?? "table",
             pr.GetValue(noAnsiOption),
             pr.GetValue(ssRun) ?? string.Empty));
+
+        var sbDiagnose = new Command("diagnose", "Probe a Sandbox boot (env, resolution, windows; optional app + UI tree). E.g. deco sandbox diagnose --app <exe> --tree");
+        var sdApp = new Option<string>("--app") { Description = "App exe to launch in the Sandbox (optional)." };
+        var sdAppArgs = new Option<string>("--app-args") { Description = "Args for --app." };
+        var sdTree = new Option<bool>("--tree") { Description = "Dump the app's FlaUI automation tree (needs --app + provisioned deps)." };
+        var sdMemory = new Option<int>("--memory-mb") { Description = "Sandbox RAM MB (default: 4096)." };
+        var sdNoNetwork = new Option<bool>("--no-network") { Description = "Disable Sandbox networking." };
+        var sdTimeout = new Option<int>("--timeout-min") { Description = "Probe timeout minutes (default: 8)." };
+        var sdVgpu = new Option<bool>("--vgpu") { Description = "Use paravirtualized GPU (default: WARP software rendering)." };
+        var sdDryRun = new Option<bool>("--dry-run") { Description = "Print the plan, change nothing." };
+        var sdDepsDir = new Option<string>("--deps-dir") { Description = "Guest deps dir for --tree (default: %LocalAppData%/deco/sandbox-guest)." };
+        sbDiagnose.Options.Add(sdApp);
+        sbDiagnose.Options.Add(sdAppArgs);
+        sbDiagnose.Options.Add(sdTree);
+        sbDiagnose.Options.Add(sdMemory);
+        sbDiagnose.Options.Add(sdNoNetwork);
+        sbDiagnose.Options.Add(sdTimeout);
+        sbDiagnose.Options.Add(sdVgpu);
+        sbDiagnose.Options.Add(sdDryRun);
+        sbDiagnose.Options.Add(sdDepsDir);
+        sandbox.Subcommands.Add(sbDiagnose);
+        sbDiagnose.SetAction((ParseResult pr) => RunSandboxDiagnose(
+            pr.GetValue(projectOption),
+            pr.GetValue(verbosityOption) ?? "normal",
+            pr.GetValue(formatOption) ?? "table",
+            pr.GetValue(noAnsiOption),
+            pr.GetValue(sdApp) ?? string.Empty,
+            pr.GetValue(sdAppArgs) ?? string.Empty,
+            pr.GetValue(sdTree),
+            pr.GetValue(sdMemory),
+            pr.GetValue(sdNoNetwork),
+            pr.GetValue(sdTimeout),
+            pr.GetValue(sdVgpu),
+            pr.GetValue(sdDryRun),
+            pr.GetValue(sdDepsDir) ?? string.Empty));
 
         var completions = new Command("completions", "Print a shell-completion script (powershell|bash|zsh). E.g. deco completions --shell powershell");
         var cmShell = new Option<string>("--shell") { Description = "Target shell (powershell|bash|zsh)." };

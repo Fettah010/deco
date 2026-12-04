@@ -4,8 +4,8 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.3.0 SHIPPED** (sandbox capture MVP: provision, capture, ScreenshotPlan v2).
-> Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP.
+> Status: **v0.3.0 SHIPPED** (sandbox capture MVP); **v0.4.0 IN PROGRESS** (Sandbox resilience/diagnostics and explicit WACK reporting).
+> Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
 ---
@@ -132,8 +132,8 @@ Exit codes: `0` ok · `1` error · `2` usage/auth-needed (old `3`/`4` fold into 
 | **v0.1.1–v0.1.11 ✅ DONE** | VM lab hardening · cert-watch (+instant/memory/list) · visual voice + colorized help · archive/split/dedupe · pricing guardrails + agent store rules · markup crash fix · per-market `store pricing` · portal base-price driver `store portal-price` (Formixa 0.9.0 submitted at €2.99, PreProcessing) | Production releases 0.8.0 + 0.9.0; 9/9 + 10/10 fixture self-tests on Cloak; split-brain + trusted-commit learnings in AGENTS.md rule 9 |
 | **v0.2.0 ✅ DONE (outsider-ready foundations)** | Manifest schema v2 (`locales`, `paths{}`, `capture{}`) + resolved `ProjectContext`; flag > manifest > legacy everywhere (locales, VM name/user, `DECO_STORE_*` envs, layout dirs); `deco doctor`; `deco init` + tokenized templates; Formixa dogfood manifest | 313/313 tests (42 Core + 222 Commands + 49 Infra); Formixa dry-runs byte-identical; fresh-clone smoke: init→doctor, zero Formixa strings in generated files |
 | **v0.3.0 ✅ DONE (sandbox capture MVP)** | `sandbox provision` (FlaUI-net48 guest stack) + `sandbox capture` (.wsb, sentinel protocol, teardown; `--exe/--msix/--plan/--preflight-only/--self-test/--dry-run`); ScreenshotPlan v2 (`launch{}` + per-shot `steps[]`); guest runner `guest/capture.ps1` (embedded + pinned) | Host-run guest self-test green; Formixa main window captured (dark Home + dialog); v2 plan `click name:OK` dismisses dialog, both states captured; live Sandbox boot pending (feature absent here — fail-fast gate proven) |
-| **v0.3.0 (planned)** | Sandbox capture MVP: orchestrator + generic guest runner (FlaUI-net48 over Add-Type, zero guest installs) + ScreenshotPlan v2 + sentinel protocol + evidence integration | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
-| **v0.4.0 (planned)** | Diagnose suite: `capture diagnose` (env/tree/screenshot-diff) + read-only `store diagnose` | No defect reaches submit that diagnose could have caught |
+| **v0.3.x (follow-up)** | Full-matrix `shots test` interchange between Sandbox and VM screenshots | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
+| **v0.4.0 🟡 IN PROGRESS** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | Release build and all tests green; WACK report policy behavior verified; live `sandbox diagnose` proof and broader Store diagnosis remain |
 | **v0.5.0 (planned)** | Outsider onboarding: `init` wizard, `onboard` guide, docs overhaul, validation on a second real app | Second app reaches Store flighting on public docs alone |
 | **v0.6.0 (planned)** | Distribution: winget package, dotnet-tool feed, update check, signed builds | `winget install deco` on a clean machine |
 | **v0.7–v0.9 (planned)** | Matrix hardening: 4+ locales, WPF packaged/unpackaged, CI templates, support story | — |
@@ -288,6 +288,21 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   vGPU stack kills boots pre-logon silently — vGPU now defaults off
   (`--vgpu` opts in); (5) silent-death holes closed (transcript-in-try,
   whole-preamble-in-try, hardened Fail, unbuffered progress.log).
-* Deferred to v0.3.x: one anomalous empty detached stage (parent killed
-  mid-staging by an abort is the lead theory — atomic staging rename);
-  full-matrix `shots test` interchange; `sandbox diagnose` command.
+* Follow-up work: investigate one anomalous empty detached stage (parent
+  killed mid-staging by an abort is the lead theory — atomic staging rename)
+  and prove full-matrix `shots test` interchange. `sandbox diagnose` is now
+  implemented in v0.4.0; live diagnose proof remains.
+
+### v0.4.0 — sandbox resilience and release diagnostics (in progress)
+
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**.
+* `dotnet test DevCli.slnx -c Release` → **377/377 passed** (42 Core,
+  267 Commands, 68 Infrastructure).
+* WACK report fixture/evidence: `OVERALL_RESULT=PASS`, 22 passing subtests,
+  and 2 failed subtests explicitly marked `OPTIONAL=TRUE`; the `strict`
+  policy blocks those failures while `required-only` reports them without
+  treating them as required failures.
+* `deco wack --help` exposes `strict`, `required-only`, and `report-only`;
+  relative package resolution and optional classification have unit tests.
+* `sandbox diagnose` is compiled and unit-tested; a new live Sandbox diagnose
+  run was not performed for this verification.

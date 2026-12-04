@@ -148,6 +148,41 @@ public static class SandboxRuns
         {
         }
 
+        // Completed runs keep only result.json (+ manifest/progress in out/).
+        try
+        {
+            string resultPath = Path.Combine(stageDir, "result.json");
+            if (File.Exists(resultPath))
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(resultPath));
+                var root = doc.RootElement;
+                string state = root.TryGetProperty("state", out var st) && st.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? st.GetString() ?? string.Empty : string.Empty;
+                int doneShots = root.TryGetProperty("shots", out var sh) && sh.ValueKind == System.Text.Json.JsonValueKind.Number && sh.TryGetInt32(out int n) ? n : shots;
+                string vd = root.TryGetProperty("versionDir", out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? v.GetString() ?? string.Empty : string.Empty;
+                if (string.Equals(state, "done", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new RunStatus(runId, stageDir, "done",
+                        $"{doneShots} shot(s) -> {vd}", tail, doneShots, SessionPids(stageDir));
+                }
+            }
+        }
+        catch
+        {
+        }
+        try
+        {
+            string shotsDir = Path.Combine(stageDir, "shots");
+            if (Directory.Exists(shotsDir))
+            {
+                shots = Directory.GetFiles(shotsDir, "*.png").Length;
+            }
+        }
+        catch
+        {
+        }
+
         string done = Path.Combine(outDir, "done");
         if (File.Exists(done))
         {
@@ -255,12 +290,48 @@ public static class SandboxRuns
         }
     }
 
+    /// <summary>
+    /// Did the guest ever produce anything? Decides boot-retry: a silent
+    /// timeout means the boot never reached us (retry with a fresh boot);
+    /// any output means the guest ran and its verdict stands (no retry).
+    /// </summary>
+    public static bool HadGuestOutput(string outDir)
+    {
+        try
+        {
+            if (!Directory.Exists(outDir))
+            {
+                return false;
+            }
+
+            foreach (string f in Directory.GetFiles(outDir))
+            {
+                string n = Path.GetFileName(f);
+                if (n is "done" or "failed" or "manifest.json" or "error.txt")
+                {
+                    return true;
+                }
+
+                if ((n is "progress.log" or "guest.log") && new FileInfo(f).Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     /// <summary>Child argv for --detach (drops --detach itself, pins --run-id).</summary>
     public static List<string> ChildArgs(
         string projectRoot, string verbosity, string format,
         string exe, string msix, string plan, string version,
         int memoryMb, bool noNetwork, int timeoutMin, string depsDir, string runId,
-        bool vgpu, bool foreground)
+        bool vgpu, bool foreground, int retries)
     {
         var args = new List<string>
         {
@@ -304,6 +375,8 @@ public static class SandboxRuns
             args.Add("--foreground");
         }
 
+        args.Add("--retries");
+        args.Add(retries.ToString());
         return args;
     }
 

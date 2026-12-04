@@ -4,7 +4,7 @@ Guidance for AI agents working in this repo. Read first.
 
 ## What this is
 
-**`deco`** (DevEcosystem Commander), v0.3.0 — the single CLI that will replace
+**`deco`** (DevEcosystem Commander), v0.4.0 — the single CLI that will replace
 ~199 `.ps1` files across Formixa / DevTem WinUI 3 / DevDesk.
 **v0.1.0 = the full plan implemented** (all command domains shipped, packaged).
 Ship patch versions (v0.1.x) for fixes; propose the next milestone in
@@ -17,6 +17,9 @@ Ship patch versions (v0.1.x) for fixes; propose the next milestone in
 dotnet build DevCli.slnx -c Release     # must be 0 warnings, 0 errors
 dotnet test DevCli.slnx -c Release       # must be green before any commit
 ```
+Build the slnx explicitly every time: `dotnet test` does NOT compile the
+`DevCli` exe project, so a broken `Program*.cs` hides behind green tests
+(burned on 2026-10-13: tree wiring never compiled).
 
 ## Rules
 

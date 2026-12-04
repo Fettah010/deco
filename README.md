@@ -1,71 +1,119 @@
-# deco — ship WinUI 3 / WPF apps to the Microsoft Store from one CLI
+# deco
 
-`deco` (DevEcosystem Commander) takes a Windows desktop app from repo to
-certified Store release: build the MSIX, capture Store screenshots on a
-clean machine, validate listings, submit through the Store API or a
-checkpointed browser driver, watch certification, and assemble an evidence
-bundle. Every mutating command supports `--dry-run`, and secrets are never
-logged.
+### DevEcosystem Commander
+
+**Build, validate, and stage Windows desktop app releases from one CLI.**
+
+`deco` brings build and packaging tools, virtual-machine and Windows Sandbox
+screenshots, Microsoft Store workflows, WACK validation, and release evidence
+under one consistent command line. It can prepare and submit a Store release;
+Microsoft remains responsible for certification and publication.
+
+| Platform | Runtime | Current source version | License |
+|---|---|---|---|
+| Windows 10 1809+ | .NET 10 | `0.4.0` | MIT |
+
+## What you can do
+
+| Workflow | Commands | Purpose |
+|---|---|---|
+| Set up a project | `init`, `info`, `doctor` | Create `.devcli.json`, inspect resolved settings, and find environment issues. |
+| Build and validate | `build`, `smoke`, `test`, `wack` | Package MSIX or Velopack builds, run checks, and report Windows App Certification Kit results. |
+| Capture screenshots | `vm`, `sandbox`, `store shots` | Capture through Hyper-V or Windows Sandbox and prepare Store-ready assets. |
+| Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
+| Submit and monitor | `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Run staged Store workflows, keep evidence, and monitor certification. |
+| Other developer tasks | `version`, `scaffold`, `github`, `msstore` | Manage versions, generate project assets, and use supporting integrations. |
+
+Run `deco <command> --help` for the complete options and examples.
 
 ## Requirements
 
-- Windows 10 1809 or later.
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (to build; the
-  installed `deco.exe` only needs the .NET 10 runtime).
-- [Microsoft Store Developer CLI](https://aka.ms/msstore-cli) (`winget
-  install "Microsoft Store Developer CLI"`) for API flows.
-- Hyper-V (Pro/Enterprise/Education) for `vm capture`; Windows Sandbox for
-  the upcoming sandbox backend. `deco doctor` tells you exactly what's
-  missing.
+- Windows 10 version 1809 or later.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build the project.
+  The installed `deco.exe` is framework-dependent and needs the .NET 10 runtime.
+- [Microsoft Store Developer CLI](https://aka.ms/msstore-cli) for Store API
+  workflows. Install with `winget install "Microsoft Store Developer CLI"`.
+- Hyper-V for `deco vm` workflows.
+- Windows Sandbox for `deco sandbox` workflows; it is available on supported
+  Windows editions with virtualization enabled.
+
+Use `deco doctor` to check the local environment and get actionable guidance.
+`deco doctor --full` also runs the live Partner Center login check.
 
 ## Install
 
 ```powershell
 git clone https://github.com/Fettah010/deco.git
-cd deco
+Set-Location deco
 .\packaging\install.ps1
 ```
 
-This publishes a single-file `deco.exe` to `%LocalAppData%\Programs\deco`,
-puts it on your user PATH (browser drivers included), and wires shell
-completions. Re-run it after every upgrade. (A `winget` package is on the
-roadmap — see `docs/DEVCLI-PLAN.md`.)
+The installer publishes a single-file `deco.exe` to
+`%LocalAppData%\Programs\deco`, adds it to the user PATH, and configures shell
+completions. Browser commands also receive their required driver files. Run
+the installer again to upgrade, then open a new terminal.
 
-## Quickstart (5 minutes, changes nothing yet)
+For packaging and alternate installation methods, see
+[`packaging/README.md`](packaging/README.md). A `winget` package is still on
+the roadmap.
+
+## Quick start
+
+From your app repository:
 
 ```powershell
-cd <your-app-repo>
-deco init --app-id MyApp --locales en-US       # writes .devcli.json + Scripts/dev.ps1
-deco doctor                                     # green-or-actionable environment report
-deco vm capture --dry-run                       # see the capture plan
-deco store listings --preview                   # validate your Store/ListingSource
+deco init --app-id MyApp --locales en-US
+deco doctor
+deco vm capture --dry-run
+deco sandbox diagnose --dry-run
+deco store listings --preview
 ```
 
-`deco doctor` is the front door: SDK, runtime, MSStore CLI, Entra
-variables, Hyper-V/Sandbox features, portal login, manifest — each check
-prints the fix when it isn't green. `deco doctor --full` adds a live
-portal-login check.
+These commands onboard the repository, inspect prerequisites, and preview
+capture and listing workflows without making release changes. `deco init`
+creates `.devcli.json` and a `Scripts/dev.ps1` shim.
 
-## Commands
+## Command guide
 
-| Area | Commands |
+| Area | Common commands |
 |---|---|
-| Project | `init` (onboard a repo), `info` (resolved context), `doctor` (readiness), `version` |
-| Build & test | `build msix`, `build velopack`, `scaffold`, `smoke`, `test`, `wack` |
-| Screenshots | `vm` (Hyper-V lab: `credential`, `protect`, `provision`, `capture`…), `sandbox` (Sandbox lab: `provision`, `capture --detach`, `status`, `kill`), `store shots` (approve/test) |
-| Store | `store listings`, `store pricing`, `store portal` (browser driver), `store portal-price`, `store cert-watch`, `store evidence`, `store submit`, `msstore` |
-| Release | `release store` (staged pipeline), `github` |
+| Project | `deco init`, `deco info`, `deco doctor`, `deco version` |
+| Build and test | `deco build msix`, `deco build velopack`, `deco smoke`, `deco test` |
+| Windows App Certification Kit | `deco wack --package App.msixbundle` |
+| Hyper-V capture | `deco vm credential`, `deco vm protect`, `deco vm provision`, `deco vm capture` |
+| Windows Sandbox | `deco sandbox provision`, `deco sandbox capture`, `deco sandbox diagnose`, `deco sandbox status`, `deco sandbox kill` |
+| Store assets | `deco store listings`, `deco store shots`, `deco store approve` |
+| Store operations | `deco store pricing`, `deco store portal`, `deco store portal-price`, `deco store submit`, `deco store cert-watch` |
+| Release and integrations | `deco release store`, `deco store evidence`, `deco msstore`, `deco github` |
 
-Run `deco <command> --help` for flags; every mutating command documents
-`--dry-run` and `--format json`.
+### WACK policies
 
-## Configuration
+`deco wack` reports the overall result and individual required, optional, and
+unclassified subtests. The default `required-only` policy gates on WACK's
+overall result while still reporting optional failures.
 
-Repos opt in with a `.devcli.json` (all fields except `appId` optional):
+```powershell
+deco wack --package Releases\Msix\MyApp.msixbundle --failure-policy required-only
+deco wack --package Releases\Msix\MyApp.msixbundle --failure-policy strict
+deco wack --package Releases\Msix\MyApp.msixbundle --parse-only --format json
+```
+
+- `required-only` (default): fail when `OVERALL_RESULT` is not `PASS`.
+- `strict`: fail on any failed or unknown-result subtest, or a non-PASS overall result.
+- `report-only`: report the result without failing the command.
+
+Relative package paths are resolved from the current directory first, then the
+project root. Pass `--project <repo>` when invoking `deco` outside the app
+repository. JSON output includes the policy, report path, test counts, and
+failed test details.
+
+## Project configuration
+
+Repositories can opt in with a `.devcli.json`. Only `appId` is required;
+paths, locales, Store identifiers, and capture settings are optional.
 
 ```json
 {
-  "$schema": "https://decoschema.local/devcli.json",
   "appId": "MyApp",
   "locales": ["en-US"],
   "storeAppId": "9ABCDEF12345",
@@ -76,27 +124,46 @@ Repos opt in with a `.devcli.json` (all fields except `appId` optional):
   },
   "capture": {
     "vmName": "MyApp-Capture",
-    "vmUser": "cap"
+    "vmUser": "capture"
   }
 }
 ```
 
-Resolution order everywhere is **flag > manifest > built-in default**, so
-automation can always override. Credentials come from flags or `DECO_STORE_*`
-(`MSSTORE_*`, `PARTNER_CENTER_*` also honored); values are never logged.
+For project settings, explicit command flags take precedence over manifest
+values and built-in defaults. Store credentials are read from supported
+environment variables or explicit inputs; `deco` does not print secret values.
 
-## Docs
+## Release safety
 
-- Full roadmap: [`docs/DEVCLI-PLAN.md`](docs/DEVCLI-PLAN.md) (v0.2.0 milestone: outsider-ready foundations, heading to v1).
-- Migrating a script-based repo: [`docs/CUTOVER.md`](docs/CUTOVER.md).
-- Agent/contributor rules: [`AGENTS.md`](AGENTS.md). Changes: [`CHANGELOG.md`](CHANGELOG.md).
+- Use `--dry-run` to inspect supported mutating workflows before applying them.
+- Use `--format json` for automation and `--verbosity` to control detail.
+- A silent Sandbox boot may be retried; a guest that produced output is not
+  retried automatically.
+- `deco sandbox status` can report a completed run after temporary stage
+  cleanup.
+- A successful Store submission is not proof of certification or publication.
+  Check the submission status and handle any Store action requests.
 
-## Status
+## Documentation
 
-Current version: **v0.3.0** — sandbox capture MVP (`provision`, `capture`, ScreenshotPlan v2).
-manifest schema v2, config-driven locales/VM/paths). Battle-tested shipping
-real Store releases (Formixa 0.8.0, 0.9.0).
+| Guide | Description |
+|---|---|
+| [Roadmap](docs/DEVCLI-PLAN.md) | Project plan, milestones, and verification log. |
+| [Cutover guide](docs/CUTOVER.md) | Migrate a script-based repository to `deco`. |
+| [Packaging guide](packaging/README.md) | Install, package, and configure shell completions. |
+| [Agent and contributor rules](AGENTS.md) | Repository-specific development guidance. |
+| [Changelog](CHANGELOG.md) | Version history and release notes. |
+
+## Build and test
+
+```powershell
+dotnet build DevCli.slnx -c Release
+dotnet test DevCli.slnx -c Release
+```
+
+Build the solution explicitly: `dotnet test` does not compile the `deco`
+executable project.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

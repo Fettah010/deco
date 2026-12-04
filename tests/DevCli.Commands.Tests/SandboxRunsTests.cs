@@ -89,6 +89,22 @@ public sealed class SandboxRunsTests : IDisposable
     }
 
     [Fact]
+    public void ReadStatus_ResultJsonSurvivesCleanup()
+    {
+        string dir = Path.Combine(_tmp, "deco-sandbox-222");
+        string outDir = Path.Combine(dir, "out");
+        Directory.CreateDirectory(outDir);
+        File.WriteAllText(Path.Combine(dir, "result.json"),
+            """{"runId":"222","state":"done","shots":3,"versionDir":"C:\\out\\v","finishedUtc":"2026-10-13T00:00:00Z"}""");
+
+        SandboxRuns.RunStatus s = SandboxRuns.ReadStatus(dir);
+
+        Assert.Equal("done", s.State);
+        Assert.Equal(3, s.Shots);
+        Assert.Contains("C:\\out\\v", s.Detail);
+    }
+
+    [Fact]
     public void ReadStatus_FailedFallsBackToErrorTxt()
     {
         string dir = Stage("111", sentinel: "failed", sentinelText: string.Empty);
@@ -133,6 +149,26 @@ public sealed class SandboxRunsTests : IDisposable
         SandboxRuns.RunStatus s = SandboxRuns.ReadStatus(dir);
 
         Assert.Equal([11, 22], s.SessionPids);
+    }
+
+    [Fact]
+    public void HadGuestOutput_DistinguishesSilence()
+    {
+        string dir = Path.Combine(_tmp, "o1");
+        Directory.CreateDirectory(dir);
+        Assert.False(SandboxRuns.HadGuestOutput(dir));
+        Assert.False(SandboxRuns.HadGuestOutput(Path.Combine(_tmp, "missing")));
+
+        File.WriteAllText(Path.Combine(dir, "progress.log"), string.Empty);
+        Assert.False(SandboxRuns.HadGuestOutput(dir));
+
+        File.WriteAllText(Path.Combine(dir, "progress.log"), "x");
+        Assert.True(SandboxRuns.HadGuestOutput(dir));
+
+        string dir2 = Path.Combine(_tmp, "o2");
+        Directory.CreateDirectory(dir2);
+        File.WriteAllText(Path.Combine(dir2, "failed"), "boom");
+        Assert.True(SandboxRuns.HadGuestOutput(dir2));
     }
 
     [Fact]
@@ -185,7 +221,7 @@ public sealed class SandboxRunsTests : IDisposable
     {
         var args = SandboxRuns.ChildArgs("C:\\repo", "normal", "table",
             "C:\\a\\app.exe", string.Empty, string.Empty, "1.0", 4096, false, 15, string.Empty, "abc",
-            vgpu: false, foreground: false);
+            vgpu: false, foreground: false, retries: 2);
 
         Assert.DoesNotContain("--detach", args);
         Assert.Contains("--run-id", args);
@@ -200,7 +236,7 @@ public sealed class SandboxRunsTests : IDisposable
     {
         var args = SandboxRuns.ChildArgs("C:\\repo", "minimal", "json",
             string.Empty, "C:\\a\\app.msix", "C:\\p.json", string.Empty, 2048, true, 10, "C:\\deps", "z",
-            vgpu: true, foreground: true);
+            vgpu: true, foreground: true, retries: 0);
 
         Assert.Contains("--no-network", args);
         Assert.Contains("C:\\a\\app.msix", args);
