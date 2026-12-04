@@ -27,6 +27,7 @@ public sealed class WackRunnerTests
         Assert.Empty(v.Failures);
         Assert.Equal(1, v.TotalTests);
         Assert.Equal(1, v.PassedTests);
+        Assert.Equal(1, v.UnclassifiedTests);
         Assert.True(WackRunner.GatePassed(v, WackRunner.FailurePolicy.RequiredOnly));
         Assert.True(WackRunner.GatePassed(v, WackRunner.FailurePolicy.Strict));
     }
@@ -60,8 +61,8 @@ public sealed class WackRunnerTests
     {
         const string report = """
             <REPORT OVERALL_RESULT="PASS">
-              <TEST NAME="Optional test"><RESULT><![CDATA[FAIL]]></RESULT></TEST>
-              <TEST NAME="Pass test"><RESULT><![CDATA[PASS]]></RESULT></TEST>
+              <TEST NAME="Optional test" OPTIONAL="TRUE"><RESULT><![CDATA[FAIL]]></RESULT></TEST>
+              <TEST NAME="Pass test" OPTIONAL="FALSE"><RESULT><![CDATA[PASS]]></RESULT></TEST>
               <TEST NAME="Unreported test"></TEST>
             </REPORT>
             """;
@@ -72,6 +73,10 @@ public sealed class WackRunnerTests
         Assert.Equal(1, verdict.PassedTests);
         Assert.Equal(1, verdict.FailedTests);
         Assert.Equal(1, verdict.UnknownTests);
+        Assert.Equal(1, verdict.RequiredTests);
+        Assert.Equal(1, verdict.OptionalTests);
+        Assert.Equal(1, verdict.UnclassifiedTests);
+        Assert.Equal(true, Assert.Single(verdict.Failures).Optional);
         Assert.False(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.Strict));
         Assert.True(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.RequiredOnly));
         Assert.True(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.ReportOnly));

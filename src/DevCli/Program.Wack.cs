@@ -198,16 +198,25 @@ static partial class Program
 
         Console.WriteLine($"OVERALL_RESULT: {verdict.Overall}");
         Console.WriteLine(
-            $"Subtests: {verdict.TotalTests} total, {verdict.PassedTests} passed, {verdict.FailedTests} failed, {verdict.UnknownTests} unknown.");
+            $"Subtests: {verdict.TotalTests} total; {verdict.RequiredTests} required, {verdict.OptionalTests} optional, {verdict.UnclassifiedTests} unclassified; {verdict.PassedTests} passed, {verdict.FailedTests} failed, {verdict.UnknownTests} unknown.");
         foreach (WackRunner.Failure f in verdict.Failures)
         {
-            Console.WriteLine("FAIL: " + f.Test);
+            string classification = f.Optional switch
+            {
+                true => "optional",
+                false => "required",
+                null => "unclassified",
+            };
+            Console.WriteLine($"FAIL ({classification}): {f.Test}");
             foreach (string m in f.Messages)
             {
                 Console.WriteLine("  " + m);
             }
         }
 
+        int requiredFailures = verdict.Failures.Count(f => f.Optional == false);
+        int optionalFailures = verdict.Failures.Count(f => f.Optional == true);
+        int unclassifiedFailures = verdict.Failures.Count(f => f.Optional is null);
         if (format == "json")
         {
             EmitJson(new
@@ -227,24 +236,38 @@ static partial class Program
                     passed = verdict.PassedTests,
                     failed = verdict.FailedTests,
                     unknown = verdict.UnknownTests,
+                    required = verdict.RequiredTests,
+                    optional = verdict.OptionalTests,
+                    unclassified = verdict.UnclassifiedTests,
+                    requiredFailures,
+                    optionalFailures,
+                    unclassifiedFailures,
                 },
-                failures = verdict.Failures.Select(f => new { test = f.Test, messages = f.Messages }).ToArray(),
+                failures = verdict.Failures.Select(f => new
+                {
+                    test = f.Test,
+                    optional = f.Optional,
+                    messages = f.Messages,
+                }).ToArray(),
                 report,
             });
         }
 
         if (WackRunner.GatePassed(verdict, policy))
         {
-            string subtestNote = policy == WackRunner.FailurePolicy.RequiredOnly
-                ? "failed subtests do not block this policy"
-                : "no failed or unknown subtests block this policy";
+            string subtestNote = policy switch
+            {
+                WackRunner.FailurePolicy.RequiredOnly => "the overall result is the only gate",
+                WackRunner.FailurePolicy.ReportOnly => "report-only policy does not block on subtests",
+                _ => "no failed or unknown subtests block this policy",
+            };
             Console.WriteLine(
-                $"WACK completed: overall {verdict.Overall}; {verdict.FailedTests} failed subtest(s), {verdict.UnknownTests} unknown; {subtestNote}.");
+                $"WACK completed: overall {verdict.Overall}; {requiredFailures} required, {optionalFailures} optional, and {unclassifiedFailures} unclassified subtest(s) failed; {subtestNote}.");
             return ExitCodes.Success;
         }
 
         Console.Error.WriteLine(
-            $"WACK completed but failed policy '{failurePolicy}': overall {verdict.Overall}, {verdict.FailedTests} failed subtest(s), {verdict.UnknownTests} unknown.");
+            $"WACK completed but failed policy '{failurePolicy}': overall {verdict.Overall}, {requiredFailures} required, {optionalFailures} optional, and {unclassifiedFailures} unclassified subtest(s) failed; {verdict.UnknownTests} unknown.");
         return ExitCodes.Error;
     }
 

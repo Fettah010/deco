@@ -12,7 +12,7 @@ namespace DevCli.Commands;
 /// </summary>
 public static class WackRunner
 {
-    public sealed record Failure(string Test, string[] Messages);
+    public sealed record Failure(string Test, bool? Optional, string[] Messages);
 
     public sealed record Verdict(
         string Overall,
@@ -20,6 +20,9 @@ public static class WackRunner
         int PassedTests,
         int FailedTests,
         int UnknownTests,
+        int RequiredTests,
+        int OptionalTests,
+        int UnclassifiedTests,
         List<Failure> Failures);
 
     public enum FailurePolicy
@@ -140,10 +143,32 @@ public static class WackRunner
         int passed = 0;
         int failed = 0;
         int unknown = 0;
+        int required = 0;
+        int optional = 0;
+        int unclassified = 0;
         var failures = new List<Failure>();
         foreach (XElement test in document.Descendants()
                      .Where(e => string.Equals(e.Name.LocalName, "TEST", StringComparison.OrdinalIgnoreCase)))
         {
+            string? optionalAttribute = test.Attributes()
+                .FirstOrDefault(a => string.Equals(a.Name.LocalName, "OPTIONAL", StringComparison.OrdinalIgnoreCase))
+                ?.Value;
+            bool? isOptional = bool.TryParse(optionalAttribute, out bool parsedOptional)
+                ? parsedOptional
+                : null;
+            if (isOptional == true)
+            {
+                optional++;
+            }
+            else if (isOptional == false)
+            {
+                required++;
+            }
+            else
+            {
+                unclassified++;
+            }
+
             string? result = test.Descendants()
                 .FirstOrDefault(e => string.Equals(e.Name.LocalName, "RESULT", StringComparison.OrdinalIgnoreCase))
                 ?.Value.Trim();
@@ -173,10 +198,19 @@ public static class WackRunner
                 .Select(m => m.Length > 170 ? m[..170] : m)
                 .Take(5)
                 .ToArray();
-            failures.Add(new Failure(name, messages));
+            failures.Add(new Failure(name, isOptional, messages));
         }
 
-        return new Verdict(overall, passed + failed + unknown, passed, failed, unknown, failures);
+        return new Verdict(
+            overall,
+            passed + failed + unknown,
+            passed,
+            failed,
+            unknown,
+            required,
+            optional,
+            unclassified,
+            failures);
     }
 
     public static FailurePolicy ParseFailurePolicy(string policy) =>
