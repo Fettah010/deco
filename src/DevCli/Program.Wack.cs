@@ -3,7 +3,6 @@ using System.CommandLine;
 using System.Diagnostics;
 using System.Runtime.Versioning;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Text.Json;
 using DevCli.Commands;
 using DevCli.Core;
@@ -12,7 +11,8 @@ using Spectre.Console;
 
 static partial class Program
 {
-    private static int RelaunchElevatedWack(string package, string report, int timeout, string? project)
+    private static int RelaunchElevatedWack(
+        string package, string report, int timeout, string? project, string failurePolicy)
     {
         string self = Environment.ProcessPath ?? string.Empty;
         if (string.IsNullOrWhiteSpace(self))
@@ -22,7 +22,8 @@ static partial class Program
         }
 
         static string Q(string s) => "\"" + s.Replace("\"", "", StringComparison.Ordinal) + "\"";
-        string wackArgs = $"wack --package {Q(package)} --report {Q(report)} --timeout-sec {timeout}";
+        string wackArgs =
+            $"wack --package {Q(package)} --report {Q(report)} --timeout-sec {timeout} --failure-policy {failurePolicy}";
         if (!string.IsNullOrWhiteSpace(project))
         {
             wackArgs += $" --project {Q(project)}";
@@ -61,7 +62,7 @@ static partial class Program
     }
 
     private static int RunWack(string? project, string verbosity, string format, bool noAnsi,
-        string package, string report, bool elevate, bool parseOnly, int timeoutSec, bool dryRun)
+        string package, string report, bool elevate, bool parseOnly, int timeoutSec, bool dryRun, string failurePolicy)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -75,8 +76,12 @@ static partial class Program
             timeoutSec = 1500;
         }
 
+        WackRunner.FailurePolicy policy;
         try
         {
+            policy = WackRunner.ParseFailurePolicy(failurePolicy);
+            ProjectContext context = ProjectDiscovery.Discover(project);
+            package = WackRunner.ResolvePackagePath(package, context.RepoRoot);
             WackRunner.ValidatePackage(package);
         }
         catch (DecoException ex)
@@ -89,6 +94,22 @@ static partial class Program
         {
             report = WackRunner.DefaultReportPath(package);
         }
+        else
+        {
+            try
+            {
+                report = Path.GetFullPath(report);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                Console.Error.WriteLine($"Error: Cannot resolve WACK report path '{report}': {ex.Message}");
+                return ExitCodes.UsageOrAuthNeeded;
+            }
+        }
+
+        string workingDirectory = Directory.GetCurrentDirectory();
+        Console.WriteLine($"Working directory: {workingDirectory}");
+        Console.WriteLine($"Package: {package}");
 
         string? appcert = WackRunner.FindAppCert();
         if (appcert is null)
@@ -116,11 +137,13 @@ static partial class Program
                     package,
                     report,
                     appcert,
+                    failurePolicy = failurePolicy.Trim().ToLowerInvariant(),
+                    workingDirectory,
                 });
                 return ExitCodes.Success;
             }
 
-            Console.WriteLine($"[dry-run] would run appcert on {package} -> {report} (kit: {appcert}).");
+            Console.WriteLine($"[dry-run] would run appcert on {package} -> {report} (kit: {appcert}, policy: {failurePolicy}).");
             return ExitCodes.Success;
         }
 
@@ -132,7 +155,7 @@ static partial class Program
                 return ExitCodes.UsageOrAuthNeeded;
             }
 
-            return RelaunchElevatedWack(package, report, timeoutSec, project);
+            return RelaunchElevatedWack(package, report, timeoutSec, project, failurePolicy);
         }
 
         IProcessRunner runner = new ProcessRunner();
@@ -162,8 +185,20 @@ static partial class Program
         }
 
         Console.WriteLine($"Report: {report}");
-        WackRunner.Verdict verdict = WackRunner.ParseReport(File.ReadAllText(report, Encoding.UTF8));
+        WackRunner.Verdict verdict;
+        try
+        {
+            verdict = WackRunner.ParseReport(File.ReadAllText(report, Encoding.UTF8));
+        }
+        catch (DecoException ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ex.ExitCode;
+        }
+
         Console.WriteLine($"OVERALL_RESULT: {verdict.Overall}");
+        Console.WriteLine(
+            $"Subtests: {verdict.TotalTests} total, {verdict.PassedTests} passed, {verdict.FailedTests} failed, {verdict.UnknownTests} unknown.");
         foreach (WackRunner.Failure f in verdict.Failures)
         {
             Console.WriteLine("FAIL: " + f.Test);
@@ -181,19 +216,35 @@ static partial class Program
                 version = CliConstants.Version,
                 command = "wack",
                 dryRun = false,
+                package,
+                workingDirectory,
                 overall = verdict.Overall,
+                failurePolicy = failurePolicy.Trim().ToLowerInvariant(),
+                gatePassed = WackRunner.GatePassed(verdict, policy),
+                testCounts = new
+                {
+                    total = verdict.TotalTests,
+                    passed = verdict.PassedTests,
+                    failed = verdict.FailedTests,
+                    unknown = verdict.UnknownTests,
+                },
                 failures = verdict.Failures.Select(f => new { test = f.Test, messages = f.Messages }).ToArray(),
                 report,
             });
         }
 
-        if (string.Equals(verdict.Overall, "PASS", StringComparison.OrdinalIgnoreCase))
+        if (WackRunner.GatePassed(verdict, policy))
         {
-            Console.WriteLine($"WACK PASSED overall ({verdict.Failures.Count} failing sub-test(s), review above).");
+            string subtestNote = policy == WackRunner.FailurePolicy.RequiredOnly
+                ? "failed subtests do not block this policy"
+                : "no failed or unknown subtests block this policy";
+            Console.WriteLine(
+                $"WACK completed: overall {verdict.Overall}; {verdict.FailedTests} failed subtest(s), {verdict.UnknownTests} unknown; {subtestNote}.");
             return ExitCodes.Success;
         }
 
-        Console.Error.WriteLine($"WACK did not pass overall: {verdict.Overall}.");
+        Console.Error.WriteLine(
+            $"WACK completed but failed policy '{failurePolicy}': overall {verdict.Overall}, {verdict.FailedTests} failed subtest(s), {verdict.UnknownTests} unknown.");
         return ExitCodes.Error;
     }
 

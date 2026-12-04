@@ -923,19 +923,25 @@ static partial class Program
             pr.GetValue(pcAllow),
             pr.GetValue(pcDryRun)));
 
-        var wack = new Command("wack", "Run the Windows App Certification Kit and gate on the verdict. E.g. deco wack --package App.msix --elevate");
+        var wack = new Command("wack", "Run the Windows App Certification Kit and report subtest failures. E.g. deco wack --package App.msix --elevate");
         root.Subcommands.Add(wack);
         var wPackage = new Option<string>("--package") { Description = "Package or bundle path (.msix/.msixbundle; not .msixupload)." };
         var wReport = new Option<string>("--report") { Description = "Report XML path (default: temp wack-<name>.xml)." };
         var wElevate = new Option<bool>("--elevate") { Description = "Re-launch elevated on UAC (one click) when not admin." };
         var wParseOnly = new Option<bool>("--parse-only") { Description = "Gate on an existing report; skip the appcert run." };
         var wTimeout = new Option<int>("--timeout-sec") { Description = "appcert timeout in seconds (default: 1500)." };
+        var wFailurePolicy = new Option<string>("--failure-policy")
+        {
+            Description = "strict=any failed/unknown subtest; required-only=overall result; report-only=never gate (default: required-only).",
+            DefaultValueFactory = _ => "required-only",
+        };
         var wDryRun = new Option<bool>("--dry-run") { Description = "Validate inputs + probe appcert, run nothing." };
         wack.Options.Add(wPackage);
         wack.Options.Add(wReport);
         wack.Options.Add(wElevate);
         wack.Options.Add(wParseOnly);
         wack.Options.Add(wTimeout);
+        wack.Options.Add(wFailurePolicy);
         wack.Options.Add(wDryRun);
         wack.SetAction((ParseResult pr) => RunWack(
             pr.GetValue(projectOption),
@@ -947,7 +953,8 @@ static partial class Program
             pr.GetValue(wElevate),
             pr.GetValue(wParseOnly),
             pr.GetValue(wTimeout),
-            pr.GetValue(wDryRun)));
+            pr.GetValue(wDryRun),
+            pr.GetValue(wFailurePolicy) ?? "required-only"));
 
         var msstore = new Command("msstore", "Microsoft Store Developer CLI workflows.");
         root.Subcommands.Add(msstore);

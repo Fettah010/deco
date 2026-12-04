@@ -25,7 +25,10 @@ public sealed class WackRunnerTests
         var v = WackRunner.ParseReport(PassReport);
         Assert.Equal("PASS", v.Overall);
         Assert.Empty(v.Failures);
-        Assert.Equal(0, WackRunner.MapVerdictToExit(v.Overall));
+        Assert.Equal(1, v.TotalTests);
+        Assert.Equal(1, v.PassedTests);
+        Assert.True(WackRunner.GatePassed(v, WackRunner.FailurePolicy.RequiredOnly));
+        Assert.True(WackRunner.GatePassed(v, WackRunner.FailurePolicy.Strict));
     }
 
     [Fact]
@@ -36,8 +39,11 @@ public sealed class WackRunnerTests
         var f = Assert.Single(v.Failures);
         Assert.Equal("Supported APIs test", f.Test);
         Assert.Contains("API foo is not supported", f.Messages[0]);
-        Assert.DoesNotContain("&quot;", f.Messages[0]);
-        Assert.Equal(1, WackRunner.MapVerdictToExit(v.Overall));
+        Assert.Contains("\"details\"", f.Messages[0]);
+        Assert.Equal(1, v.FailedTests);
+        Assert.False(WackRunner.GatePassed(v, WackRunner.FailurePolicy.RequiredOnly));
+        Assert.False(WackRunner.GatePassed(v, WackRunner.FailurePolicy.Strict));
+        Assert.True(WackRunner.GatePassed(v, WackRunner.FailurePolicy.ReportOnly));
     }
 
     [Fact]
@@ -45,7 +51,46 @@ public sealed class WackRunnerTests
     {
         var v = WackRunner.ParseReport("<REPORT></REPORT>");
         Assert.Equal("UNKNOWN", v.Overall);
-        Assert.Equal(1, WackRunner.MapVerdictToExit(v.Overall));
+        Assert.Equal(0, v.TotalTests);
+        Assert.False(WackRunner.GatePassed(v, WackRunner.FailurePolicy.RequiredOnly));
+    }
+
+    [Fact]
+    public void ParseReport_PassWithFailedSubtest_ReportsFailureAndAppliesPolicy()
+    {
+        const string report = """
+            <REPORT OVERALL_RESULT="PASS">
+              <TEST NAME="Optional test"><RESULT><![CDATA[FAIL]]></RESULT></TEST>
+              <TEST NAME="Pass test"><RESULT><![CDATA[PASS]]></RESULT></TEST>
+              <TEST NAME="Unreported test"></TEST>
+            </REPORT>
+            """;
+
+        var verdict = WackRunner.ParseReport(report);
+
+        Assert.Equal(3, verdict.TotalTests);
+        Assert.Equal(1, verdict.PassedTests);
+        Assert.Equal(1, verdict.FailedTests);
+        Assert.Equal(1, verdict.UnknownTests);
+        Assert.False(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.Strict));
+        Assert.True(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.RequiredOnly));
+        Assert.True(WackRunner.GatePassed(verdict, WackRunner.FailurePolicy.ReportOnly));
+    }
+
+    [Fact]
+    public void ParseReport_InvalidXml_ThrowsActionableError()
+    {
+        var error = Assert.Throws<Core.DecoException>(() => WackRunner.ParseReport("<REPORT>"));
+
+        Assert.Equal("wack-report-invalid", error.Reason);
+        Assert.Contains("not valid XML", error.Message);
+    }
+
+    [Fact]
+    public void ParseFailurePolicy_RejectsUnknownValues()
+    {
+        Assert.Equal(WackRunner.FailurePolicy.Strict, WackRunner.ParseFailurePolicy("STRICT"));
+        Assert.Throws<Core.DecoException>(() => WackRunner.ParseFailurePolicy("ignore"));
     }
 
     [Fact]
@@ -76,6 +121,32 @@ public sealed class WackRunnerTests
     {
         string p = WackRunner.DefaultReportPath("C:\\r\\App_1.0_x64.msix");
         Assert.EndsWith("wack-App_1.0_x64.xml", p);
+    }
+
+    [Fact]
+    public void ResolvePackagePath_FallsBackToProjectRootAndNormalizes()
+    {
+        string temp = Path.Combine(Path.GetTempPath(), "deco-wack-path-" + Guid.NewGuid().ToString("N"));
+        string project = Path.Combine(temp, "project");
+        string caller = Path.Combine(temp, "caller");
+        string package = Path.Combine(project, "Releases", "App.msixbundle");
+        Directory.CreateDirectory(Path.GetDirectoryName(package)!);
+        Directory.CreateDirectory(caller);
+        File.WriteAllBytes(package, [1]);
+
+        try
+        {
+            string resolved = WackRunner.ResolvePackagePath(
+                Path.Combine("Releases", "App.msixbundle"), project, caller);
+            string missing = WackRunner.ResolvePackagePath("Missing.msix", project, caller);
+
+            Assert.Equal(Path.GetFullPath(package), resolved);
+            Assert.Equal(Path.Combine(project, "Missing.msix"), missing);
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
     }
 }
 

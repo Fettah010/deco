@@ -1,4 +1,5 @@
-using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace DevCli.Commands;
 
@@ -9,23 +10,60 @@ namespace DevCli.Commands;
 /// (ps1 0→0, 2 missing kit→2, 3 not elevated→2, 4 non-PASS→1).
 /// Elevation relaunch + the appcert run stay in the handler.
 /// </summary>
-public static partial class WackRunner
+public static class WackRunner
 {
-    [GeneratedRegex(@"OVERALL_RESULT=""([^""]+)""")]
-    private static partial Regex OverallRegex();
-
-    [GeneratedRegex(@"<TEST\b.*?</TEST>", RegexOptions.Singleline)]
-    private static partial Regex TestBlockRegex();
-
-    [GeneratedRegex(@"NAME=""([^""]+)""")]
-    private static partial Regex NameRegex();
-
-    [GeneratedRegex(@"TEXT=""((?:[^""]|&quot;)+)""")]
-    private static partial Regex TextRegex();
-
     public sealed record Failure(string Test, string[] Messages);
 
-    public sealed record Verdict(string Overall, List<Failure> Failures);
+    public sealed record Verdict(
+        string Overall,
+        int TotalTests,
+        int PassedTests,
+        int FailedTests,
+        int UnknownTests,
+        List<Failure> Failures);
+
+    public enum FailurePolicy
+    {
+        Strict,
+        RequiredOnly,
+        ReportOnly,
+    }
+
+    public static string ResolvePackagePath(string package, string? projectRoot, string? currentDirectory = null)
+    {
+        if (string.IsNullOrWhiteSpace(package))
+        {
+            throw new Core.DecoException(
+                "A package path is required.",
+                "wack-package-missing",
+                Core.ExitCodes.UsageOrAuthNeeded);
+        }
+
+        try
+        {
+            if (Path.IsPathRooted(package))
+            {
+                return Path.GetFullPath(package);
+            }
+
+            string workingDirectory = Path.GetFullPath(currentDirectory ?? Directory.GetCurrentDirectory());
+            string workingPath = Path.GetFullPath(Path.Combine(workingDirectory, package));
+            if (File.Exists(workingPath) || string.IsNullOrWhiteSpace(projectRoot))
+            {
+                return workingPath;
+            }
+
+            string projectPath = Path.GetFullPath(Path.Combine(projectRoot, package));
+            return projectPath;
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new Core.DecoException(
+                $"Cannot resolve WACK package path '{package}': {ex.Message}",
+                "wack-package-path-invalid",
+                Core.ExitCodes.UsageOrAuthNeeded);
+        }
+    }
 
     public static string? FindAppCert() =>
         Infrastructure.SdkTools.Find("appcert") ?? FindInCertKit();
@@ -58,7 +96,7 @@ public static partial class WackRunner
         if (string.IsNullOrWhiteSpace(package) || !File.Exists(package))
         {
             throw new Core.DecoException(
-                $"Package not found: {package}.",
+                $"Package not found at resolved path '{package}' (working directory: '{Directory.GetCurrentDirectory()}').",
                 "wack-package-missing",
                 Core.ExitCodes.UsageOrAuthNeeded);
         }
@@ -82,32 +120,87 @@ public static partial class WackRunner
 
     public static Verdict ParseReport(string reportText)
     {
-        Match overall = OverallRegex().Match(reportText);
-        string verdict = overall.Success ? overall.Groups[1].Value : "UNKNOWN";
-
-        var failures = new List<Failure>();
-        foreach (Match block in TestBlockRegex().Matches(reportText))
+        XDocument document;
+        try
         {
-            if (!block.Value.Contains("<![CDATA[FAIL]]>", StringComparison.Ordinal))
+            document = XDocument.Parse(reportText);
+        }
+        catch (XmlException ex)
+        {
+            throw new Core.DecoException(
+                $"WACK report is not valid XML: {ex.Message}",
+                "wack-report-invalid",
+                Core.ExitCodes.Error);
+        }
+
+        XElement? root = document.Root;
+        string overall = root?.Attributes()
+            .FirstOrDefault(a => string.Equals(a.Name.LocalName, "OVERALL_RESULT", StringComparison.OrdinalIgnoreCase))
+            ?.Value ?? "UNKNOWN";
+        int passed = 0;
+        int failed = 0;
+        int unknown = 0;
+        var failures = new List<Failure>();
+        foreach (XElement test in document.Descendants()
+                     .Where(e => string.Equals(e.Name.LocalName, "TEST", StringComparison.OrdinalIgnoreCase)))
+        {
+            string? result = test.Descendants()
+                .FirstOrDefault(e => string.Equals(e.Name.LocalName, "RESULT", StringComparison.OrdinalIgnoreCase))
+                ?.Value.Trim();
+            if (string.Equals(result, "PASS", StringComparison.OrdinalIgnoreCase))
             {
+                passed++;
                 continue;
             }
 
-            Match name = NameRegex().Match(block.Value);
-            var messages = TextRegex().Matches(block.Value)
-                .Select(m => m.Groups[1].Value.Replace("&quot;", "'", StringComparison.Ordinal))
+            if (!string.Equals(result, "FAIL", StringComparison.OrdinalIgnoreCase))
+            {
+                unknown++;
+                continue;
+            }
+
+            failed++;
+            string name = test.Attributes()
+                .FirstOrDefault(a => string.Equals(a.Name.LocalName, "NAME", StringComparison.OrdinalIgnoreCase))
+                ?.Value ?? "?";
+            var messages = test.Descendants()
+                .Where(e => string.Equals(e.Name.LocalName, "MESSAGE", StringComparison.OrdinalIgnoreCase))
+                .Select(e => e.Attributes()
+                    .FirstOrDefault(a => string.Equals(a.Name.LocalName, "TEXT", StringComparison.OrdinalIgnoreCase))
+                    ?.Value)
+                .Where(value => value is not null)
+                .Select(value => value!)
                 .Select(m => m.Length > 170 ? m[..170] : m)
                 .Take(5)
                 .ToArray();
-            failures.Add(new Failure(name.Success ? name.Groups[1].Value : "?", messages));
+            failures.Add(new Failure(name, messages));
         }
 
-        return new Verdict(verdict, failures);
+        return new Verdict(overall, passed + failed + unknown, passed, failed, unknown, failures);
     }
 
-    /// <summary>ps1 exit → deco exit: 0→0 (PASS), 2→2 (kit missing), 3→2 (elevation), 4→1 (non-PASS).</summary>
-    public static int MapVerdictToExit(string overall) =>
-        string.Equals(overall, "PASS", StringComparison.OrdinalIgnoreCase)
-            ? Core.ExitCodes.Success
-            : Core.ExitCodes.Error;
+    public static FailurePolicy ParseFailurePolicy(string policy) =>
+        policy.Trim().ToLowerInvariant() switch
+        {
+            "strict" => FailurePolicy.Strict,
+            "required-only" => FailurePolicy.RequiredOnly,
+            "report-only" => FailurePolicy.ReportOnly,
+            _ => throw new Core.DecoException(
+                $"Unknown WACK failure policy '{policy}'. Choose strict, required-only, or report-only.",
+                "wack-policy-invalid",
+                Core.ExitCodes.UsageOrAuthNeeded),
+        };
+
+    public static bool GatePassed(Verdict verdict, FailurePolicy policy) =>
+        policy switch
+        {
+            FailurePolicy.Strict =>
+                string.Equals(verdict.Overall, "PASS", StringComparison.OrdinalIgnoreCase)
+                && verdict.FailedTests == 0
+                && verdict.UnknownTests == 0,
+            FailurePolicy.RequiredOnly =>
+                string.Equals(verdict.Overall, "PASS", StringComparison.OrdinalIgnoreCase),
+            FailurePolicy.ReportOnly => true,
+            _ => throw new ArgumentOutOfRangeException(nameof(policy), policy, "Unknown WACK failure policy."),
+        };
 }
