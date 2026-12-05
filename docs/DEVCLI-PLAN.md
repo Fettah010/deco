@@ -135,7 +135,7 @@ Exit codes: `0` ok · `1` error · `2` usage/auth-needed (old `3`/`4` fold into 
 | **v0.3.x (follow-up)** | Full-matrix `shots test` interchange between Sandbox and VM screenshots | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
 | **v0.4.0 🟡 IN PROGRESS** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | Release build and all tests green; WACK report policy behavior verified; live `sandbox diagnose` proof and broader Store diagnosis remain |
 | **v0.5.0 (planned)** | Outsider onboarding: `init` wizard, `onboard` guide, docs overhaul, validation on a second real app | Second app reaches Store flighting on public docs alone |
-| **v0.6.0 (planned)** | Distribution: winget package, dotnet-tool feed, update check, signed builds | `winget install deco` on a clean machine |
+| **v0.6.0 🟡 IN PROGRESS (initial direct release)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | v0.4.0 direct installer released; WinGet and clean Windows x64/SDK-free validation remain |
 | **v0.7–v0.9 (planned)** | Matrix hardening: 4+ locales, WPF packaged/unpackaged, CI templates, support story | — |
 | **v1.0 (planned)** | Stability contract: frozen command surface + manifest schema + deprecation policy + docs + support | External user installs→inits→captures→submits→certifies with zero maintainer contact |
 
@@ -306,3 +306,23 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   relative package resolution and optional classification have unit tests.
 * `sandbox diagnose` is compiled and unit-tested; a new live Sandbox diagnose
   run was not performed for this verification.
+
+### v0.6.0 — direct installer and updater (initial release)
+
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
+  `dotnet test DevCli.slnx -c Release` → **401/401 passed** (42 Core,
+  283 Commands, 76 Infrastructure).
+* Added `deco update` (check-only default) and explicit `--install`; an
+  interactive confirmation is required unless `--yes` is given, and the
+  ordinary Inno Setup wizard remains cancelable. There are no background
+  checks or updates to source/package-manager installations.
+* Offline tests cover stable version comparison, exact release assets,
+  missing/prerelease/invalid assets, checksum verification and cleanup,
+  plus preservation of an existing destination file.
+* The v0.4.0 GitHub release includes the self-contained setup and its SHA-256
+  sidecar. A temporary install confirmed the bundled helper and
+  `deco update --help`; uninstall removed its registration and files. The
+  earlier installer artifact remains unchanged.
+* Actual update download/application awaits a newer stable release, and
+  clean-machine verification remains pending. The checksum provides
+  integrity checking, not publisher authentication.

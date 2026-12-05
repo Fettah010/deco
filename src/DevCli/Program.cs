@@ -133,6 +133,23 @@ static partial class Program
             pr.GetValue(failOnJump),
             pr.GetValue(timeoutOption)));
 
+        var update = new Command("update", "Check for a stable release and optionally install it.");
+        var updateInstall = new Option<bool>("--install") { Description = "Download and start the update installer after confirmation." };
+        var updateYes = new Option<bool>("--yes") { Description = "Skip the confirmation prompt (requires --install). The setup wizard remains cancelable." };
+        var updateDryRun = new Option<bool>("--dry-run") { Description = "Check the plan without downloading or launching the installer." };
+        update.Options.Add(updateInstall);
+        update.Options.Add(updateYes);
+        update.Options.Add(updateDryRun);
+        root.Subcommands.Add(update);
+        update.SetAction((ParseResult pr, CancellationToken cancellationToken) => RunUpdateAsync(
+            pr.GetValue(verbosityOption) ?? "normal",
+            pr.GetValue(formatOption) ?? "table",
+            pr.GetValue(noAnsiOption),
+            pr.GetValue(updateInstall),
+            pr.GetValue(updateYes),
+            pr.GetValue(updateDryRun),
+            cancellationToken));
+
         var scaffold = new Command("scaffold", "Generate repo files (Store listings, protocol registration).");
         root.Subcommands.Add(scaffold);
 

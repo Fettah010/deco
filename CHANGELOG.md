@@ -6,10 +6,15 @@ All notable changes to `deco` (DevEcosystem Commander).
 > shipped). Until then, phase milestones ship as v0.0.x.
 > Phase map: v0.0.1 = Phase 0 through v0.0.8 = Phase 3d; v0.0.9 = Phase 4.
 
-## [0.4.0] - 2026-12-05 — sandbox resilience and diagnostics
+## [0.4.0] - 2026-12-05 — sandbox diagnostics and direct installer updates
 
 ### Added
 
+- A self-contained Windows x64 Inno Setup installer with per-user setup,
+  optional PATH and PowerShell-completion integration, and an uninstaller.
+- `deco update`: opt-in stable-release checks and checksum-verified updates for
+  Inno Setup installs. Installation requires confirmation and uses the
+  cancelable setup wizard; there are no automatic checks.
 - `deco sandbox diagnose`: dependency-free boot probe for the guest
   environment, resolution, and windows, with optional app launch and FlaUI
   tree output for ScreenshotPlan authoring.

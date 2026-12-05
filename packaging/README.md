@@ -1,55 +1,126 @@
-# deco packaging (v0.1.2)
+# `deco` packaging and installation
 
-## Install on this PC (recommended)
+## Distribution status
+
+The direct Windows x64 installer is published in the
+[v0.4.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.4.0).
+The WinGet and NuGet channels are **not published yet**. Files under
+`packaging/winget/` are historical drafts with placeholder metadata; do not
+submit or distribute them as current packages.
+
+The current PowerShell installer is for maintainers installing from a source
+checkout. It builds `deco.exe` locally, so it is not the eventual
+no-checkout/no-SDK consumer installer. The public distribution design and
+verification gates are in the
+[distribution plan](../docs/DISTRIBUTION-AND-INSTALLATION-PLAN.md).
+
+## Build the Windows setup executable
+
+The repository includes an Inno Setup 6 installer definition. Inno Setup is
+free; install its compiler, then run this from the repository root:
 
 ```powershell
-packaging\install.ps1          # publish single-file + PATH + completions (idempotent)
+.\packaging\build-installer.ps1
+```
+
+The script builds the solution, runs all tests, publishes a self-contained
+`win-x64` executable, includes the `.playwright` browser-driver files, and
+compiles `artifacts\deco-<version>-win-x64-setup.exe` with a matching SHA-256
+sidecar. It refuses to overwrite an existing artifact unless `-Force` is
+supplied.
+
+The setup wizard installs for the current user without elevation, lets the
+user choose an install folder, offers a checked-by-default PATH option, and
+offers optional PowerShell completions. Browser drivers are included because
+they are required for browser workflows. The uninstaller removes the installed
+files and the PATH/profile integrations managed by the installer; it does not
+remove project data outside the install folder.
+
+Local builds are unsigned. The published v0.4.0 installer is also unsigned;
+the release includes a SHA-256 sidecar, which detects corruption but does not
+authenticate the publisher. Clean-machine validation remains pending.
+
+An Inno Setup installation supports an explicit CLI update check:
+
+```powershell
+deco update
+deco update --install
+```
+
+Checking is read-only. Installation requires confirmation, downloads the
+version-matched setup and SHA-256 asset, verifies the installer, then starts
+the normal cancelable setup wizard after the running CLI exits. There are no
+automatic checks or forced updates. The updater does not apply to source,
+WinGet, or NuGet installations, and cannot install anything until a stable
+GitHub release publishes both required assets. The checksum detects
+corruption; it does not authenticate the currently unsigned publisher.
+
+## Install from a source checkout
+
+Requirements:
+
+- Windows 10 version 1809 or later.
+- .NET 10 SDK to publish the CLI and .NET 10 runtime to run the
+  framework-dependent executable.
+- A successful solution build, including the Playwright driver files.
+
+From the repository root:
+
+```powershell
+packaging\install.ps1
+```
+
+The script publishes the current checkout, installs `deco.exe` and its
+`.playwright` driver directory to `%LOCALAPPDATA%\Programs\deco`, adds that
+directory to the current user's PATH, and wires PowerShell completions into
+`$PROFILE`. It does not require elevation. Open a new terminal after
+installation.
+
+To uninstall this source installation:
+
+```powershell
 packaging\install.ps1 -Uninstall
 ```
 
-Installs `%LOCALAPPDATA%\Programs\deco\deco.exe` (single file, ~12 MB,
-framework-dependent — needs the .NET 10 runtime, checked at install),
-adds it to the **user** PATH (no elevation), and wires
-`deco completions` into `$PROFILE` (marker block, never duplicated).
-Restart terminals afterwards, then `deco --help` works everywhere.
+The installer removes its own installation directory, user PATH entry, and
+completion marker. Keep project files, Store assets, and browser profiles
+outside the install directory.
 
-Three more install paths, cheapest first. All produce the same `deco` on PATH.
-
-## 1. dotnet tool (local nupkg today, nuget.org later)
-
-```powershell
-dotnet pack src/DevCli/DevCli.csproj -c Release
-dotnet tool install --global --add-source ./src/DevCli/bin/Release DevEcosystem.Deco
-deco --version   # 0.1.0
-```
-
-To publish: `dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json`.
-(`PackAsTool` + `ToolCommandName=deco` are already set in `DevCli.csproj`.)
-
-## 2. Winget (portable zip)
-
-```powershell
-dotnet publish src/DevCli/DevCli.csproj -c Release -r win-x64 `
-  -p:PublishSingleFile=true -p:SelfContained=true `
-  -o out/deco-0.1.0-win-x64
-Compress-Archive out/deco-0.1.0-win-x64/deco.exe out/deco-0.1.0-win-x64.zip
-# upload the zip to the GitHub Release tagged v0.1.0, then fill
-# InstallerUrl/InstallerSha256 in packaging/winget/*.installer.yaml
-winget validate packaging/winget
-```
-
-Manifests live in `packaging/winget/` (min OS 10.0.17763 = Windows 10 1809,
-matching the plan's floor). PR the folder to `microsoft/winget-pkgs`.
-
-## 3. Repo checkout (dev loop)
+## Developer loop
 
 ```powershell
 dotnet build DevCli.slnx -c Release
-# alias or shim to src/DevCli/bin/Release/net10.0/deco.exe
+dotnet test DevCli.slnx -c Release
 ```
+
+The build produces `src\DevCli\bin\Release\net10.0\deco.exe`; browser
+workflows also need the adjacent `.playwright` driver tree. A development
+alias or shim should target this build output rather than a packaged release.
+
+## Other distribution channels
+
+- **WinGet:** primary Windows install/update route, backed by self-contained,
+  versioned Inno Setup installers from GitHub Releases. Users will install,
+  update, and remove the package with WinGet after the community manifest is
+  accepted.
+- **Direct download:** the v0.4.0 Inno Setup installer and SHA-256 sidecar are
+  available from the GitHub release linked above.
+- **NuGet global tool:** optional channel for .NET developers after package
+  contents, runtime requirements, and browser-driver behavior are validated.
+
+Do not use the draft manifests or the old `0.1.0` examples as current install
+instructions. The project already has `PackAsTool` metadata and WinGet
+manifest scaffolding, but neither proves that a public package is ready.
 
 ## Shell completions
 
+For a manual PowerShell setup:
+
 ```powershell
-deco completions --shell powershell >> $PROFILE   # or --shell bash|zsh
+deco completions --shell powershell >> $PROFILE
 ```
+
+The installer manages a marked completion block so repeated source
+installations do not duplicate it. Bash and zsh completion output is also
+available through `deco completions --shell bash` and
+`deco completions --shell zsh`.

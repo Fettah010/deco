@@ -12,7 +12,10 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'Low')]
 param(
     [switch]$Uninstall,
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\deco')
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\deco'),
+    [switch]$ConfigureOnly,
+    [switch]$AddToPath,
+    [switch]$PowerShellCompletions
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,7 +72,11 @@ function Remove-CompletionBlock([string]$profilePath)
         $kept = @()
         if ($start -gt 0) { $kept += $lines[0..($start - 1)] }
         if ($end + 1 -lt $lines.Count) { $kept += $lines[($end + 1)..($lines.Count - 1)] }
-        while ($kept.Count -gt 0 -and [string]::IsNullOrWhiteSpace($kept[-1])) { $kept = $kept[0..($kept.Count - 2)] }
+        while ($kept.Count -gt 0 -and [string]::IsNullOrWhiteSpace($kept[-1]))
+        {
+            if ($kept.Count -eq 1) { $kept = @() }
+            else { $kept = @($kept[0..($kept.Count - 2)]) }
+        }
         if ($kept.Count -eq 0) { Remove-Item -LiteralPath $profilePath -Force }
         else { $kept | Set-Content -LiteralPath $profilePath -Encoding utf8 }
         return $true
@@ -77,14 +84,113 @@ function Remove-CompletionBlock([string]$profilePath)
     return $false
 }
 
+function Test-CompletionBlock([string]$profilePath)
+{
+    if (-not (Test-Path -LiteralPath $profilePath)) { return $false }
+    $startFound = $false
+    foreach ($line in Get-Content -LiteralPath $profilePath -Encoding utf8)
+    {
+        if ($line.Trim() -eq $BeginMarker) { $startFound = $true }
+        if ($startFound -and $line.Trim() -eq $EndMarker) { return $true }
+    }
+    return $false
+}
+
+function Add-UserIntegrations([bool]$addPath, [bool]$addPowerShellCompletions)
+{
+    $pathAdded = $false
+    $completionsAdded = $false
+
+    if ($addPath)
+    {
+        $dirs = @(Get-UserPath)
+        if ($dirs -notcontains $InstallDir)
+        {
+            Set-UserPath (@($InstallDir) + $dirs)
+            $pathAdded = $true
+            Write-Host "Added to user PATH: $InstallDir"
+        }
+        else
+        {
+            Write-Host "Already on user PATH: $InstallDir"
+        }
+    }
+
+    if ($addPowerShellCompletions)
+    {
+        if (-not (Test-CompletionBlock $PROFILE))
+        {
+            $profileDir = Split-Path -Parent $PROFILE
+            if (-not [string]::IsNullOrWhiteSpace($profileDir)) { New-Item -ItemType Directory -Path $profileDir -Force | Out-Null }
+            $block = @($BeginMarker, '(& deco completions --shell powershell | Out-String) | Invoke-Expression', $EndMarker, '')
+            Add-Content -LiteralPath $PROFILE -Value $block -Encoding utf8
+            $completionsAdded = $true
+            Write-Host "Wired completions into `$PROFILE."
+        }
+        else
+        {
+            Write-Host "PowerShell completions are already configured in `$PROFILE."
+        }
+    }
+
+    return [pscustomobject]@{ AddToPath = $pathAdded; PowerShellCompletions = $completionsAdded }
+}
+
+function Remove-UserIntegrations([bool]$removePath = $true, [bool]$removePowerShellCompletions = $true)
+{
+    if ($removePath)
+    {
+        $dirs = @(Get-UserPath)
+        if ($dirs -contains $InstallDir)
+        {
+            Set-UserPath @($dirs | Where-Object { $_ -ne $InstallDir })
+        }
+    }
+    if ($removePowerShellCompletions -and (Remove-CompletionBlock($PROFILE))) { Write-Host 'Removed deco completions from $PROFILE.' }
+}
+
+if ($ConfigureOnly)
+{
+    if ($PSCmdlet.ShouldProcess($InstallDir, $(if ($Uninstall) { 'Remove deco user integrations' } else { 'Configure deco user integrations' })))
+    {
+        $integrationStatePath = Join-Path $InstallDir '_installer\integrations.json'
+        if ($Uninstall)
+        {
+            if (Test-Path -LiteralPath $integrationStatePath)
+            {
+                $previousState = Get-Content -LiteralPath $integrationStatePath -Raw | ConvertFrom-Json
+                Remove-UserIntegrations ([bool]$previousState.AddToPath) ([bool]$previousState.PowerShellCompletions)
+                Remove-Item -LiteralPath $integrationStatePath -Force
+            }
+        }
+        else
+        {
+            $previousState = [pscustomobject]@{ AddToPath = $false; PowerShellCompletions = $false }
+            if (Test-Path -LiteralPath $integrationStatePath)
+            {
+                $previousState = Get-Content -LiteralPath $integrationStatePath -Raw | ConvertFrom-Json
+            }
+
+            if ($previousState.AddToPath -and -not $AddToPath) { Remove-UserIntegrations $true $false }
+            if ($previousState.PowerShellCompletions -and -not $PowerShellCompletions) { Remove-UserIntegrations $false $true }
+
+            $added = Add-UserIntegrations $AddToPath.IsPresent $PowerShellCompletions.IsPresent
+            $newState = @{
+                AddToPath = [bool]($AddToPath.IsPresent -and ($previousState.AddToPath -or $added.AddToPath))
+                PowerShellCompletions = [bool]($PowerShellCompletions.IsPresent -and ($previousState.PowerShellCompletions -or $added.PowerShellCompletions))
+            }
+            $newState | ConvertTo-Json | Set-Content -LiteralPath $integrationStatePath -Encoding utf8
+        }
+    }
+    return
+}
+
 if ($Uninstall)
 {
     if ($PSCmdlet.ShouldProcess($InstallDir, 'Uninstall deco'))
     {
         if (Test-Path -LiteralPath $InstallDir) { Remove-Item -LiteralPath $InstallDir -Recurse -Force }
-        $dirs = @(Get-UserPath | Where-Object { $_ -ne $InstallDir })
-        Set-UserPath $dirs
-        if (Remove-CompletionBlock($PROFILE)) { Write-Host 'Removed deco completions from $PROFILE.' }
+        Remove-UserIntegrations
         Write-Host 'deco uninstalled. Restart your terminals.'
     }
     return
@@ -127,25 +233,8 @@ if ($PSCmdlet.ShouldProcess($InstallDir, 'Install deco'))
     Copy-Item -LiteralPath $driverSrc -Destination $driverDst -Recurse -Force
     Write-Host "Installed browser drivers to $driverDst"
 
-    # 2. User PATH (idempotent).
-    $dirs = @(Get-UserPath)
-    if ($dirs -notcontains $InstallDir)
-    {
-        Set-UserPath (@($InstallDir) + $dirs)
-        Write-Host "Added to user PATH: $InstallDir"
-    }
-    else
-    {
-        Write-Host "Already on user PATH: $InstallDir"
-    }
-
-    # 3. Completions (idempotent marker block).
-    $profileDir = Split-Path -Parent $PROFILE
-    if (-not [string]::IsNullOrWhiteSpace($profileDir)) { New-Item -ItemType Directory -Path $profileDir -Force | Out-Null }
-    [void](Remove-CompletionBlock($PROFILE))
-    $block = @($BeginMarker, '(& deco completions --shell powershell | Out-String) | Invoke-Expression', $EndMarker, '')
-    Add-Content -LiteralPath $PROFILE -Value $block -Encoding utf8
-    Write-Host "Wired completions into `$PROFILE."
+    # 2. Per-user PATH and optional shell integration.
+    Add-UserIntegrations $true $true
 
     $ver = & (Join-Path $InstallDir 'deco.exe') --version
     Write-Host ""

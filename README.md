@@ -22,17 +22,19 @@ Microsoft remains responsible for certification and publication.
 | Capture screenshots | `vm`, `sandbox`, `store shots` | Capture through Hyper-V or Windows Sandbox and prepare Store-ready assets. |
 | Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
 | Submit and monitor | `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Run staged Store workflows, keep evidence, and monitor certification. |
-| Other developer tasks | `version`, `scaffold`, `github`, `msstore` | Manage versions, generate project assets, and use supporting integrations. |
+| Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check for an opt-in direct-installer update, manage versions, generate project assets, and use supporting integrations. |
 
 Run `deco <command> --help` for the complete options and examples.
 
 ## Requirements
 
 - Windows 10 version 1809 or later.
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build the project.
-  The installed `deco.exe` is framework-dependent and needs the .NET 10 runtime.
+- The direct Windows x64 installer is self-contained and does not require
+  .NET. The .NET 10 SDK and runtime are needed only to install from source or
+  develop `deco`.
 - [Microsoft Store Developer CLI](https://aka.ms/msstore-cli) for Store API
-  workflows. Install with `winget install "Microsoft Store Developer CLI"`.
+  workflows; it is not required for basic CLI use. Install with
+  `winget install "Microsoft Store Developer CLI"`.
 - Hyper-V for `deco vm` workflows.
 - Windows Sandbox for `deco sandbox` workflows; it is available on supported
   Windows editions with virtualization enabled.
@@ -40,7 +42,35 @@ Run `deco <command> --help` for the complete options and examples.
 Use `deco doctor` to check the local environment and get actionable guidance.
 `deco doctor --full` also runs the live Partner Center login check.
 
-## Install
+## Install from GitHub Releases
+
+Download and run [`deco-0.4.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.4.0).
+The per-user wizard lets you choose an install folder, add `deco` to your
+current-user PATH, and optionally enable PowerShell completions. No .NET
+runtime or elevation is required for basic CLI use.
+
+The installer is unsigned. Verify its SHA-256 against the `.sha256` sidecar
+from the same release before running it; this detects corruption but does not
+authenticate the publisher. For example, from the download folder:
+
+```powershell
+$expected = (Get-Content .\deco-0.4.0-win-x64-setup.exe.sha256).Split(' ')[0]
+$actual = (Get-FileHash .\deco-0.4.0-win-x64-setup.exe -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
+```
+
+WinGet is not published yet.
+
+For direct Inno Setup installs, `deco update` checks for a newer stable
+release without changing anything. `deco update --install` requires explicit
+confirmation, verifies the version-matched installer checksum, and opens the
+cancelable setup wizard after `deco` exits. There are no background checks.
+Source, WinGet, and NuGet installs must use their own update methods.
+
+## Install from source (maintainers)
+
+The source installer builds from a repository checkout and requires the
+.NET 10 SDK and runtime:
 
 ```powershell
 git clone https://github.com/Fettah010/deco.git
@@ -48,14 +78,28 @@ Set-Location deco
 .\packaging\install.ps1
 ```
 
-The installer publishes a single-file `deco.exe` to
+The source installer publishes a single-file `deco.exe` to
 `%LocalAppData%\Programs\deco`, adds it to the user PATH, and configures shell
 completions. Browser commands also receive their required driver files. Run
-the installer again to upgrade, then open a new terminal.
+the installer again from the checkout to rebuild and upgrade, then open a new
+terminal.
 
-For packaging and alternate installation methods, see
-[`packaging/README.md`](packaging/README.md). A `winget` package is still on
-the roadmap.
+Maintainers can also build a self-contained Windows setup executable with the
+free Inno Setup 6 compiler:
+
+```powershell
+.\packaging\build-installer.ps1
+```
+
+The script builds the solution, runs its tests, and writes
+`artifacts\deco-<version>-win-x64-setup.exe`. The wizard offers an install
+folder, a current-user PATH option, and optional PowerShell completions. This
+locally built installer is unsigned; the published v0.4.0 installer is
+available from the release link above.
+
+For packaging details, see [`packaging/README.md`](packaging/README.md). The
+distribution channels and remaining release gates are described in the
+[distribution plan](docs/DISTRIBUTION-AND-INSTALLATION-PLAN.md).
 
 ## Quick start
 
@@ -149,6 +193,7 @@ environment variables or explicit inputs; `deco` does not print secret values.
 | Guide | Description |
 |---|---|
 | [Roadmap](docs/DEVCLI-PLAN.md) | Project plan, milestones, and verification log. |
+| [Distribution plan](docs/DISTRIBUTION-AND-INSTALLATION-PLAN.md) | Research and phases for public installation, updates, and onboarding. |
 | [Cutover guide](docs/CUTOVER.md) | Migrate a script-based repository to `deco`. |
 | [Packaging guide](packaging/README.md) | Install, package, and configure shell completions. |
 | [Agent and contributor rules](AGENTS.md) | Repository-specific development guidance. |
