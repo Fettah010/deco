@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
 PackageIdentifier: DevEcosystem.Deco
-PackageVersion: 0.6.1
+PackageVersion: 0.7.0
 PackageLocale: en-US
 Publisher: DevEcosystem
 PublisherUrl: https://github.com/Fettah010/deco

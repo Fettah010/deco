@@ -15,9 +15,9 @@ Microsoft remains responsible for certification and publication.
 | Windows x64 | .NET 10 included | `0.7.0` | [`v0.6.1`](https://github.com/Fettah010/deco/releases/tag/v0.6.1) |
 
 > **Release status:** the v0.7.0 candidate passed install, first-use, and
-> uninstall smoke checks in a Windows 11 Pro Sandbox (build 26300). Its
-> installer floor is now narrowed to Windows 11 24H2 (build 26100), so a
-> refreshed candidate is required before publication. v0.6.1 remains latest.
+> uninstall smoke checks on Windows 11 Enterprise 24H2 (build 26100), the
+> minimum supported version. v0.6.1 remains the latest published release
+> while updater and WinGet package checks are completed.
 
 ## What you can do
 
