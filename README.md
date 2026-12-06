@@ -14,8 +14,8 @@ Microsoft remains responsible for certification and publication.
 |---|---|---|---|
 | Windows 11 x64 | .NET 10 included | `0.7.0` | [`v0.7.0`](https://github.com/Fettah010/deco/releases/tag/v0.7.0) |
 
-> **Release status:** v0.7.0 is published and passed install, first-use, and
-> uninstall smoke checks on the minimum supported Windows 11 version.
+> **Release status:** v0.7.0 is published and passed install, first-use,
+> updater, and uninstall smoke checks on the minimum supported Windows 11 version.
 > WinGet is not yet available from the default source.
 
 ## What you can do
@@ -71,8 +71,10 @@ $actual = (Get-FileHash .\deco-0.7.0-win-x64-setup.exe -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
-The v0.7.0 WinGet manifests pass local validation, but the upstream
-contribution and acceptance are pending. Do not claim the package is
+The v0.7.0 WinGet manifests passed local validation and Sandbox install/upgrade
+checks, but the upstream contribution and acceptance are pending. The
+pre-submission `winget list --id` check returned no match, so ID-based
+correlation and uninstall remain unverified. Do not claim the package is
 available until
 `winget search DevEcosystem.Deco` succeeds against the default source.
 

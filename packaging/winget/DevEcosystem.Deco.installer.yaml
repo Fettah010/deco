@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: DevEcosystem.Deco
 PackageVersion: 0.7.0
 Platform:
@@ -17,5 +17,10 @@ Installers:
     Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
     SilentWithProgress: /SILENT /SUPPRESSMSGBOXES /NORESTART
   UpgradeBehavior: install
+  AppsAndFeaturesEntries:
+  - DisplayName: deco (DevEcosystem Commander)
+    Publisher: DevEcosystem
+    DisplayVersion: 0.7.0
+    InstallerType: inno
 ManifestType: installer
-ManifestVersion: 1.12.0
+ManifestVersion: 1.28.0
