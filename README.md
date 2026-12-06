@@ -14,8 +14,10 @@ Microsoft remains responsible for certification and publication.
 |---|---|---|---|
 | Windows x64 | .NET 10 included | `0.7.0` | [`v0.6.1`](https://github.com/Fettah010/deco/releases/tag/v0.6.1) |
 
-> **Release status:** v0.7.0 is being verified. The v0.6.1 installer remains
-> the latest published download until the clean-machine release gates pass.
+> **Release status:** the v0.7.0 candidate passed install, first-use, and
+> uninstall smoke checks in a Windows 11 Pro Sandbox (build 26300). The
+> v0.6.1 installer remains the latest published download while the remaining
+> platform, updater, and WinGet checks are completed.
 
 ## What you can do
 

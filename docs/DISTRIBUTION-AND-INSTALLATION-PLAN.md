@@ -1,9 +1,10 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** v0.7.0 candidate build passed, but Sandbox uninstall testing
-  found a PATH-preservation defect; a corrected candidate is required before
-  publication. v0.6.1 remains the latest direct release.
+- **Status:** corrected v0.7.0 candidate passed install, first-use, and
+  uninstall smoke checks in Windows 11 Pro Sandbox build 26300. The
+  Windows 10 Enterprise/LTSC and local WinGet gates remain pending;
+  v0.6.1 is still the latest direct release.
 - **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.7.0`
 
 ## Executive recommendation
@@ -26,10 +27,12 @@ by this command. A release must include the Playwright driver files required
 by browser workflows; a lone `deco.exe` is not a complete payload.
 
 The v0.6.1 direct installer is the latest published release while v0.7.0 is
-under verification. Clean-machine validation remains pending, and the
-upstream WinGet submission has not been accepted. WinGet is not publicly
-available until its manifest is accepted and discoverable in the default
-source.
+under verification. The exact corrected candidate passed install, first-use,
+PATH-preservation, and uninstall checks on Windows 11 Pro build 26300. The
+oldest supported Windows 10 Enterprise/LTSC test and local WinGet package
+operations remain pending. The upstream WinGet submission is authorized but
+has not been submitted; WinGet is not publicly available until its manifest
+is accepted and discoverable in the default source.
 
 ## 0. Distribution contract
 
@@ -102,8 +105,8 @@ dependency compatibility, or measured size make it unsuitable.
 | Local installer | `packaging/install.ps1` publishes from the repository, checks the .NET 10 runtime, then copies the executable and `.playwright` driver tree into `%LOCALAPPDATA%\Programs\deco`. | It is a maintainer/source-checkout installer, not yet a consumer installer; publishing also requires an SDK, which the current preflight does not state. |
 | WinGet | The three manifests under `packaging/winget/` target v0.6.1 and match the published installer URL and SHA-256. | Manifest validation passes; upstream validation and Community Repository acceptance remain external gates. |
 | NuGet tool | `PackAsTool=true`, `ToolCommandName=deco`, and package ID `DevEcosystem.Deco` are set. | Packaging support exists, but public publication and clean-machine install/update tests are not evidenced. |
-| CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.6.1 was released from the exact pushed tag; the v0.7.0 candidate/promotion workflow requires a successful tag-run check. |
-| Docs | README and `packaging/README.md` document the direct v0.6.1 installer; WinGet and NuGet remain unpublished. | Clean-machine validation and update application against a later release remain pending. |
+| CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.6.1 was released from the exact pushed tag; the corrected v0.7.0 candidate run passed and public promotion remains gated. |
+| Docs | README and `packaging/README.md` document the direct v0.6.1 installer; WinGet and NuGet remain unpublished. | Candidate install/first-use/uninstall passes on Windows 11 Pro; the oldest claimed OS, direct update, and WinGet package operations remain pending. |
 | Browser payload | The installer explicitly copies `src/DevCli/bin/Release/net10.0/.playwright`. Portal flows also rely on the installed Edge channel. | Release packaging must preserve the driver directory next to `deco.exe`; a ZIP containing only the EXE will break portal flows. |
 | Platform floor | Inno Setup and the WinGet manifest set a minimum Windows build of 17763. | This build floor does not imply support for every Windows 10 edition; docs must track Microsoft's .NET 10 support matrix and clean-machine results. |
 

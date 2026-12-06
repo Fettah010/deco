@@ -359,22 +359,27 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   298 Commands, 77 Infrastructure).
 * The deterministic done-over-failed sentinel case passed 10 consecutive
   focused runs.
-* The pushed `v0.7.0` tag candidate workflow succeeded (run
-  [47663569030](https://github.com/Fettah010/deco/actions/runs/47663569030)).
-  Its staged installer is 90,394,979 bytes with SHA-256
-  `95ce90f7486c8cd6e580c5a4e30d7af1f960c4362b5fde8a8b120cd4e917a9ee`;
+* The corrected `v0.7.0` tag candidate workflow succeeded (run
+  [47667006159](https://github.com/Fettah010/deco/actions/runs/47667006159))
+  at commit `e38d5d11f8e5187ee4da9734359b34f854cd7080`. The staged installer
+  is 90,396,901 bytes with SHA-256
+  `b290de75da00422ea7d2b79b558a86a527ce5c8c72b5fac8f2212bdcde750f3f`;
   the distribution validator passed against the downloaded artifact.
-* Disposable Sandbox first-use checks passed for version, help, onboarding,
-  and basic doctor with `dotnet` removed from `PATH`. Uninstall exposed a
-  trailing-separator change in the user's PATH. Fixed the raw PATH
-  add/remove logic and added seven focused PowerShell regression cases;
-  those cases and a Sandbox `ConfigureOnly` install/uninstall check pass.
-  The staged installer predates this fix and must not be published.
+* The exact candidate passed an offline Windows 11 Pro Sandbox (build 26300)
+  install/uninstall smoke test. Version, help, onboarding, and basic doctor
+  passed without `dotnet`; install preserved the pre-existing trailing PATH
+  separator, uninstall restored the exact PATH, and project data outside the
+  install directory survived.
+* Fixed the PATH normalization defect and added seven focused PowerShell
+  regression cases. All seven passed locally and in the Sandbox; the
+  `ConfigureOnly` install/uninstall integration check also passed.
 * `winget validate --manifest packaging\winget` passed for the existing
   v0.6.1 manifests; Chocolatey feed listing confirms pinned Inno Setup 6.7.1.
-* Clean-machine install, update, uninstall, oldest-OS verification, and
-  upstream WinGet acceptance remain pending. A new exact-tag candidate must
-  be built and tested after the fix; public promotion has not been run.
+* The Windows 10 Enterprise/LTSC oldest-supported-OS check and local WinGet
+  install/upgrade/uninstall remain pending. The v0.6.1-to-v0.7.0 updater
+  verification is intentionally a post-publication gate. The v0.7.0 public
+  release has not been published; upstream WinGet submission is authorized
+  but awaits a published asset and local package checks.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
