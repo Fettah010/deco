@@ -12,12 +12,11 @@ Microsoft remains responsible for certification and publication.
 
 | Supported distribution | Self-contained runtime | Source version | Latest published installer |
 |---|---|---|---|
-| Windows x64 | .NET 10 included | `0.7.0` | [`v0.6.1`](https://github.com/Fettah010/deco/releases/tag/v0.6.1) |
+| Windows 11 x64 | .NET 10 included | `0.7.0` | [`v0.7.0`](https://github.com/Fettah010/deco/releases/tag/v0.7.0) |
 
-> **Release status:** the v0.7.0 candidate passed install, first-use, and
-> uninstall smoke checks on Windows 11 Enterprise 24H2 (build 26100), the
-> minimum supported version. v0.6.1 remains the latest published release
-> while updater and WinGet package checks are completed.
+> **Release status:** v0.7.0 is published and passed install, first-use, and
+> uninstall smoke checks on the minimum supported Windows 11 version.
+> WinGet is not yet available from the default source.
 
 ## What you can do
 
@@ -57,7 +56,7 @@ that task. `--full` is an explicit live portal-login check and requires
 
 Download the latest published setup from
 [GitHub Releases](https://github.com/Fettah010/deco/releases/latest).
-Currently that is [`deco-0.6.1-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/download/v0.6.1/deco-0.6.1-win-x64-setup.exe).
+Currently that is [`deco-0.7.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/download/v0.7.0/deco-0.7.0-win-x64-setup.exe).
 The per-user wizard lets you choose an install folder, add `deco` to your
 current-user PATH, and optionally enable PowerShell completions. No .NET
 runtime or elevation is required for basic CLI use.
@@ -67,14 +66,14 @@ from the same release before running it; this detects corruption but does not
 authenticate the publisher. For example, from the download folder:
 
 ```powershell
-$expected = (Get-Content .\deco-0.6.1-win-x64-setup.exe.sha256).Split(' ')[0]
-$actual = (Get-FileHash .\deco-0.6.1-win-x64-setup.exe -Algorithm SHA256).Hash
+$expected = (Get-Content .\deco-0.7.0-win-x64-setup.exe.sha256).Split(' ')[0]
+$actual = (Get-FileHash .\deco-0.7.0-win-x64-setup.exe -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
-WinGet is not yet available through the default source. The v0.6.1 manifest
-must be validated and accepted upstream before advertising installation with
-WinGet. Do not claim the package is available until
+The v0.7.0 WinGet manifests pass local validation, but the upstream
+contribution and acceptance are pending. Do not claim the package is
+available until
 `winget search DevEcosystem.Deco` succeeds against the default source.
 
 For direct Inno Setup installs, `deco update` checks for a newer stable
@@ -114,7 +113,7 @@ free Inno Setup 6 compiler:
 The script builds the solution, runs its tests, and writes
 `artifacts\deco-<version>-win-x64-setup.exe`. The wizard offers an install
 folder, a current-user PATH option, and optional PowerShell completions. This
-locally built installer is unsigned; the published v0.6.1 installer is
+locally built installer is unsigned; the published v0.7.0 installer is
 available from the release link above.
 
 For packaging details, see [`packaging/README.md`](packaging/README.md). The

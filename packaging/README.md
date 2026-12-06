@@ -2,13 +2,12 @@
 
 ## Distribution status
 
-The direct Windows x64 installer is currently published in the
-[v0.6.1 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.1);
-v0.7.0 is under verification.
-The WinGet package is **engineering-ready but not upstream-published**; its
-manifests currently target v0.6.1 and its exact SHA-256. Upstream validation
-and acceptance are still required before users can install it from the
-default WinGet source.
+The Windows 11 x64 installer is published in the
+[v0.7.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.7.0).
+The WinGet package is **validated locally but not upstream-published**; its
+manifests target v0.7.0 and match the release SHA-256. Local package
+install/upgrade/uninstall tests and upstream acceptance remain before users
+can install it from the default WinGet source.
 NuGet publication remains deferred. Files under `packaging/winget/` are
 submit-ready candidates only after local manifest validation and a maintainer
 performs the WinGet Community Repository submission.
@@ -41,9 +40,11 @@ they are required for browser workflows. The uninstaller removes the installed
 files and the PATH/profile integrations managed by the installer; it does not
 remove project data outside the install folder.
 
-Local builds are unsigned. The published v0.6.1 installer is also unsigned;
+Local builds are unsigned. The published v0.7.0 installer is also unsigned;
 the release includes a SHA-256 sidecar, which detects corruption but does not
-authenticate the publisher. Clean-machine validation remains pending.
+authenticate the publisher. The v0.7.0 installer passed clean-machine
+install, first-use, and uninstall checks on Windows 11 Enterprise 24H2,
+build 26100.
 
 An Inno Setup installation supports a CLI update flow:
 
@@ -114,7 +115,7 @@ alias or shim should target this build output rather than a packaged release.
   versioned Inno Setup installers from GitHub Releases. Users will install,
   update, and remove the package with WinGet after the community manifest is
   accepted.
-- **Direct download:** the v0.6.1 Inno Setup installer and SHA-256 sidecar are
+- **Direct download:** the v0.7.0 Inno Setup installer and SHA-256 sidecar are
   available from the GitHub release linked above.
 - **NuGet global tool:** optional channel for .NET developers after package
   contents, runtime requirements, and browser-driver behavior are validated.

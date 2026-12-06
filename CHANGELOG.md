@@ -24,10 +24,16 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ### Distribution status
 
-- Direct GitHub Release publication remains gated on clean-machine install,
-  update, and uninstall verification.
+- v0.7.0 is published at
+  [GitHub Releases](https://github.com/Fettah010/deco/releases/tag/v0.7.0).
+  Direct install and uninstall passed on the minimum supported Windows 11
+  version. The v0.6.1-to-v0.7.0 updater found the release, passed dry-run
+  and confirmation-guard checks, and completed the checksum-verified
+  download/handoff; the harness did not record the final installed version,
+  so end-to-end updater verification remains incomplete.
 - WinGet manifests are not advertised as publicly available until their
-  upstream submission is accepted and default-source discovery is verified.
+  local package operations pass, the upstream submission is accepted, and
+  default-source discovery is verified.
 
 ## [0.6.1] - 2026-12-06 — direct update flow
 
