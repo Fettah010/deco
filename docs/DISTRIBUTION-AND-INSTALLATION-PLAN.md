@@ -1,8 +1,9 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** v0.7.0 implementation in progress; v0.6.1 direct release
-  published; clean-machine and upstream WinGet acceptance remain pending
+- **Status:** v0.7.0 candidate staged and validated; v0.6.1 remains the
+  latest direct release; clean-machine and upstream WinGet acceptance remain
+  pending
 - **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.7.0`
 
 ## Executive recommendation

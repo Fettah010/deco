@@ -359,10 +359,16 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   298 Commands, 77 Infrastructure).
 * The deterministic done-over-failed sentinel case passed 10 consecutive
   focused runs.
+* The pushed `v0.7.0` tag candidate workflow succeeded (run
+  [47663569030](https://github.com/Fettah010/deco/actions/runs/47663569030)).
+  Its staged installer is 90,394,979 bytes with SHA-256
+  `95ce90f7486c8cd6e580c5a4e30d7af1f960c4362b5fde8a8b120cd4e917a9ee`;
+  the distribution validator passed against the downloaded artifact.
 * `winget validate --manifest packaging\winget` passed for the existing
   v0.6.1 manifests; Chocolatey feed listing confirms pinned Inno Setup 6.7.1.
-* Clean-machine install, update, uninstall, oldest-OS verification, exact
-  candidate pipeline run, and upstream WinGet acceptance remain pending.
+* Clean-machine install, update, uninstall, oldest-OS verification, and
+  upstream WinGet acceptance remain pending. The candidate is staged only;
+  public promotion has not been run.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
