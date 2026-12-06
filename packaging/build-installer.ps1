@@ -97,6 +97,8 @@ try
     & dotnet test (Join-Path $repoRoot 'DevCli.slnx') -c Release -v minimal
     if ($LASTEXITCODE -ne 0) { throw "Test suite failed (exit $LASTEXITCODE)." }
 
+    & (Join-Path $repoRoot 'tests\packaging\UserPathTests.ps1')
+
     & dotnet publish $projectFile -c Release -r win-x64 --self-contained true `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
         -o $payloadDirectory --nologo -v minimal
@@ -118,6 +120,7 @@ try
     $helperDirectory = Join-Path $payloadDirectory '_installer'
     New-Item -ItemType Directory -Path $helperDirectory -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install.ps1') -Destination (Join-Path $helperDirectory 'install.ps1')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'UserPath.ps1') -Destination (Join-Path $helperDirectory 'UserPath.ps1')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'apply-update.ps1') -Destination (Join-Path $helperDirectory 'apply-update.ps1')
 
     & $compiler "/DAppVersion=$version" "/DVersionInfoVersion=$numericVersion" `

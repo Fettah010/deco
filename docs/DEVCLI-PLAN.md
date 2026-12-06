@@ -364,11 +364,17 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   Its staged installer is 90,394,979 bytes with SHA-256
   `95ce90f7486c8cd6e580c5a4e30d7af1f960c4362b5fde8a8b120cd4e917a9ee`;
   the distribution validator passed against the downloaded artifact.
+* Disposable Sandbox first-use checks passed for version, help, onboarding,
+  and basic doctor with `dotnet` removed from `PATH`. Uninstall exposed a
+  trailing-separator change in the user's PATH. Fixed the raw PATH
+  add/remove logic and added seven focused PowerShell regression cases;
+  those cases and a Sandbox `ConfigureOnly` install/uninstall check pass.
+  The staged installer predates this fix and must not be published.
 * `winget validate --manifest packaging\winget` passed for the existing
   v0.6.1 manifests; Chocolatey feed listing confirms pinned Inno Setup 6.7.1.
 * Clean-machine install, update, uninstall, oldest-OS verification, and
-  upstream WinGet acceptance remain pending. The candidate is staged only;
-  public promotion has not been run.
+  upstream WinGet acceptance remain pending. A new exact-tag candidate must
+  be built and tested after the fix; public promotion has not been run.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 

@@ -20,21 +20,37 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+. (Join-Path $PSScriptRoot 'UserPath.ps1')
+
 $BeginMarker = '# >>> deco completions >>>'
 $EndMarker = '# <<< deco completions <<<'
 
 function Get-UserPath
 {
-    $key = 'HKCU:\Environment'
-    $cur = (Get-ItemProperty -LiteralPath $key -Name Path -ErrorAction SilentlyContinue).Path
+    $cur = Get-UserPathValue
     if ([string]::IsNullOrWhiteSpace($cur)) { return @() }
     return @($cur.Split(';') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 }
 
-function Set-UserPath([string[]]$dirs)
+function Get-UserPathValue
 {
-    Set-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($dirs -join ';')
-    $env:Path = ((@($dirs) + @($env:Path.Split(';'))) | Select-Object -Unique | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ';'
+    return (Get-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue).Path
+}
+
+function Set-UserPath([string]$value)
+{
+    if ([string]::IsNullOrEmpty($value))
+    {
+        Remove-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -ErrorAction SilentlyContinue
+    }
+    else
+    {
+        Set-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value $value
+    }
+
+    $userDirs = @()
+    if (-not [string]::IsNullOrEmpty($value)) { $userDirs = @($value.Split(';')) }
+    $env:Path = ((@($userDirs) + @($env:Path.Split(';'))) | Select-Object -Unique | Where-Object { -not [string]::IsNullOrWhiteSpace($_) }) -join ';'
     Broadcast-EnvironmentChange
 }
 
@@ -106,7 +122,7 @@ function Add-UserIntegrations([bool]$addPath, [bool]$addPowerShellCompletions)
         $dirs = @(Get-UserPath)
         if ($dirs -notcontains $InstallDir)
         {
-            Set-UserPath (@($InstallDir) + $dirs)
+            Set-UserPath (Add-UserPathEntryValue (Get-UserPathValue) $InstallDir)
             $pathAdded = $true
             Write-Host "Added to user PATH: $InstallDir"
         }
@@ -140,10 +156,11 @@ function Remove-UserIntegrations([bool]$removePath = $true, [bool]$removePowerSh
 {
     if ($removePath)
     {
-        $dirs = @(Get-UserPath)
-        if ($dirs -contains $InstallDir)
+        $currentPath = Get-UserPathValue
+        $updatedPath = Remove-UserPathEntryValue $currentPath $InstallDir
+        if ($updatedPath -cne $currentPath)
         {
-            Set-UserPath @($dirs | Where-Object { $_ -ne $InstallDir })
+            Set-UserPath $updatedPath
         }
     }
     if ($removePowerShellCompletions -and (Remove-CompletionBlock($PROFILE))) { Write-Host 'Removed deco completions from $PROFILE.' }
