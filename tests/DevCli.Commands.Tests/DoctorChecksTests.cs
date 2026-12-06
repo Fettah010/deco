@@ -255,6 +255,60 @@ public sealed class DoctorChecksTests : IDisposable
     }
 
     [Fact]
+    public async Task RunAll_BasicWorkflowDoesNotProbeOptionalTools()
+    {
+        var runner = new FakeProc((_, _) => throw new InvalidOperationException("unexpected process probe"));
+
+        List<DoctorChecks.Check> checks = await DoctorChecks.RunAllAsync(
+            Ctx(manifest: false), runner, string.Empty, string.Empty, full: false,
+            workflow: "basic");
+
+        Assert.Collection(checks, check =>
+        {
+            Assert.Equal("manifest", check.Id);
+            Assert.Equal(DoctorChecks.Warn, check.Status);
+        });
+    }
+
+    [Fact]
+    public async Task RunAll_WorkflowSelectsOnlyRelevantPrerequisites()
+    {
+        var runner = new FakeProc((exe, args) => exe == "dotnet"
+            ? Ok("10.0.100 [C:\\dotnet]\n")
+            : throw new InvalidOperationException("unexpected process probe"));
+
+        List<DoctorChecks.Check> checks = await DoctorChecks.RunAllAsync(
+            Ctx(), runner, string.Empty, string.Empty, full: false,
+            workflow: "build");
+
+        Assert.Equal(["manifest", "dotnet-sdk", "dotnet-runtime"], checks.Select(check => check.Id));
+    }
+
+    [Fact]
+    public async Task RunAll_MissingRequiredWorkflowToolsFailButBasicDoesNotProbeThem()
+    {
+        var runner = new FakeProc((_, _) => Ok(string.Empty));
+
+        List<DoctorChecks.Check> checks = await DoctorChecks.RunAllAsync(
+            Ctx(), runner, string.Empty, string.Empty, full: false,
+            pathDirs: () => [], envLookup: _ => null, workflow: "store-api");
+
+        Assert.Equal(DoctorChecks.Fail, checks.Single(check => check.Id == "msstore-cli").Status);
+        Assert.Equal(DoctorChecks.Fail, checks.Single(check => check.Id == "entra-env").Status);
+    }
+
+    [Fact]
+    public async Task RunAll_RejectsUnknownWorkflow()
+    {
+        var runner = new FakeProc((_, _) => Ok(string.Empty));
+
+        var ex = await Assert.ThrowsAsync<Core.DecoException>(() => DoctorChecks.RunAllAsync(
+            Ctx(), runner, string.Empty, string.Empty, full: false, workflow: "unknown"));
+
+        Assert.Equal("doctor-workflow", ex.Reason);
+    }
+
+    [Fact]
     public async Task PortalLogin_UsesInjectedProbe()
     {
         DoctorChecks.Check check = await DoctorChecks.PortalLoginAsync(

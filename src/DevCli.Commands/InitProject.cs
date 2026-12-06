@@ -20,7 +20,9 @@ public static class InitProject
         string? VmName,
         string? VmUser,
         bool Force,
-        bool DryRun);
+        bool DryRun,
+        Core.ProjectManifest? ExistingManifest = null,
+        bool ClearCsproj = false);
 
     public sealed record Result(
         string ManifestPath,
@@ -56,31 +58,63 @@ public static class InitProject
     {
         var root = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["$schema"] = "https://decoschema.local/devcli.json",
             ["appId"] = plan.AppId,
             ["locales"] = plan.Locales,
         };
-        if (!string.IsNullOrWhiteSpace(plan.Csproj))
+        Core.ProjectManifest? existing = plan.ExistingManifest;
+        string? csproj = plan.ClearCsproj ? null : plan.Csproj ?? existing?.Csproj;
+        if (!string.IsNullOrWhiteSpace(csproj))
         {
-            root["csproj"] = plan.Csproj;
+            root["csproj"] = csproj;
         }
 
-        if (!string.IsNullOrWhiteSpace(plan.StoreAppId))
+        string? storeAppId = plan.StoreAppId ?? existing?.StoreAppId;
+        if (!string.IsNullOrWhiteSpace(storeAppId))
         {
-            root["storeAppId"] = plan.StoreAppId!.Trim();
+            root["storeAppId"] = storeAppId.Trim();
         }
 
-        if (!string.IsNullOrWhiteSpace(plan.VmName) || !string.IsNullOrWhiteSpace(plan.VmUser))
+        if (!string.IsNullOrWhiteSpace(existing?.Protocol))
         {
-            var capture = new Dictionary<string, object?>(StringComparer.Ordinal);
-            if (!string.IsNullOrWhiteSpace(plan.VmName))
+            root["protocol"] = existing.Protocol;
+        }
+
+        if (!string.IsNullOrWhiteSpace(existing?.DefaultPublisher))
+        {
+            root["defaultPublisher"] = existing.DefaultPublisher;
+        }
+
+        if (existing is not null)
+        {
+            if (existing.Channels is not null)
             {
-                capture["vmName"] = plan.VmName!.Trim();
+                root["channels"] = existing.Channels;
             }
 
-            if (!string.IsNullOrWhiteSpace(plan.VmUser))
+            if (existing.Features is { Count: > 0 })
             {
-                capture["vmUser"] = plan.VmUser!.Trim();
+                root["features"] = existing.Features;
+            }
+
+            if (existing.Paths is not null)
+            {
+                root["paths"] = existing.Paths;
+            }
+        }
+
+        string? vmName = plan.VmName ?? existing?.Capture?.VmName;
+        string? vmUser = plan.VmUser ?? existing?.Capture?.VmUser;
+        if (!string.IsNullOrWhiteSpace(vmName) || !string.IsNullOrWhiteSpace(vmUser))
+        {
+            var capture = new Dictionary<string, object?>(StringComparer.Ordinal);
+            if (!string.IsNullOrWhiteSpace(vmName))
+            {
+                capture["vmName"] = vmName.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(vmUser))
+            {
+                capture["vmUser"] = vmUser.Trim();
             }
 
             root["capture"] = capture;
@@ -125,7 +159,6 @@ exit $LASTEXITCODE
 
     public static Result Run(Plan plan)
     {
-        Directory.CreateDirectory(plan.Dir);
         string manifestPath = Path.Combine(plan.Dir, ".devcli.json");
         string shimPath = Path.Combine(plan.Dir, "Scripts", "dev.ps1");
         bool manifestExists = File.Exists(manifestPath);
@@ -144,21 +177,137 @@ exit $LASTEXITCODE
             return new Result(manifestPath, shimPath, false, false);
         }
 
-        bool manifestWritten = false;
-        bool shimWritten = false;
+        var writes = new List<FileWrite>();
         if (!manifestExists || plan.Force)
         {
-            File.WriteAllText(manifestPath, BuildManifest(plan), System.Text.Encoding.UTF8);
-            manifestWritten = true;
+            writes.Add(new FileWrite(manifestPath, BuildManifest(plan), manifestExists));
         }
 
         if (!shimExists || plan.Force)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(shimPath)!);
-            File.WriteAllText(shimPath, DevShim, System.Text.Encoding.UTF8);
-            shimWritten = true;
+            writes.Add(new FileWrite(shimPath, DevShim, shimExists));
         }
 
-        return new Result(manifestPath, shimExists && !plan.Force ? null : shimPath, manifestWritten, shimWritten);
+        WriteFiles(writes);
+        return new Result(manifestPath, shimExists && !plan.Force ? null : shimPath,
+            writes.Any(write => write.Path == manifestPath),
+            writes.Any(write => write.Path == shimPath));
+    }
+
+    private sealed record FileWrite(string Path, string Content, bool ReplaceExisting);
+
+    private static void WriteFiles(IReadOnlyList<FileWrite> writes)
+    {
+        if (writes.Count == 0)
+        {
+            return;
+        }
+
+        var staged = new List<(FileWrite Write, string TempPath, string BackupPath)>();
+        var committed = new List<(FileWrite Write, string BackupPath)>();
+        var backupsToPreserve = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        Core.DecoException? failure = null;
+        var cleanupErrors = new List<string>();
+        try
+        {
+            foreach (FileWrite write in writes)
+            {
+                string directory = Path.GetDirectoryName(write.Path)!;
+                Directory.CreateDirectory(directory);
+                string tempPath = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
+                string backupPath = Path.Combine(directory, $".{Guid.NewGuid():N}.bak");
+                staged.Add((write, tempPath, backupPath));
+                File.WriteAllText(tempPath, write.Content, System.Text.Encoding.UTF8);
+            }
+
+            foreach ((FileWrite write, string tempPath, string backupPath) in staged)
+            {
+                if (write.ReplaceExisting)
+                {
+                    File.Move(write.Path, backupPath);
+                }
+
+                File.Move(tempPath, write.Path);
+                committed.Add((write, backupPath));
+            }
+        }
+        catch (Exception ex)
+        {
+            var rollbackErrors = new List<string>();
+            foreach ((FileWrite write, _, string backupPath) in staged.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    if (File.Exists(backupPath))
+                    {
+                        File.Move(backupPath, write.Path, overwrite: true);
+                    }
+                    else if (committed.Any(entry => entry.Write.Path == write.Path) && File.Exists(write.Path))
+                    {
+                        File.Delete(write.Path);
+                    }
+                }
+                catch (Exception rollbackException)
+                {
+                    backupsToPreserve.Add(backupPath);
+                    rollbackErrors.Add(
+                        $"{write.Path} (backup preserved at {backupPath}): {rollbackException.Message}");
+                }
+            }
+
+            string rollbackDetail = rollbackErrors.Count == 0
+                ? " No generated files were left behind."
+                : " Rollback also failed: " + string.Join("; ", rollbackErrors);
+            failure = new Core.DecoException(
+                $"Could not write initialization files: {ex.Message}.{rollbackDetail}",
+                "init-write");
+        }
+        finally
+        {
+            foreach ((_, string tempPath, string backupPath) in staged)
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    cleanupErrors.Add($"{tempPath}: {cleanupException.Message}");
+                }
+
+                try
+                {
+                    if (!backupsToPreserve.Contains(backupPath) && File.Exists(backupPath))
+                    {
+                        File.Delete(backupPath);
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    cleanupErrors.Add($"{backupPath}: {cleanupException.Message}");
+                }
+            }
+        }
+
+        if (failure is not null)
+        {
+            string cleanupDetail = cleanupErrors.Count == 0
+                ? string.Empty
+                : " Cleanup also failed: " + string.Join("; ", cleanupErrors);
+            throw new Core.DecoException(
+                failure.Message + cleanupDetail,
+                failure.Reason,
+                failure.ExitCode);
+        }
+
+        if (cleanupErrors.Count > 0)
+        {
+            throw new Core.DecoException(
+                "Initialization completed but temporary-file cleanup failed: " + string.Join("; ", cleanupErrors),
+                "init-cleanup");
+        }
     }
 }

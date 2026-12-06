@@ -1,10 +1,9 @@
 # Distribution, Installation, Updates, and UX Plan
 
-- **Prepared:** 2026-12-05
-- **Status:** Phase 0 complete; Phase 1 local installer build and
-  install/uninstall passed; v0.4.0 direct installer release published; clean-
-  machine and WinGet validation pending
-- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.4.0`
+- **Prepared:** 2026-12-06
+- **Status:** v0.6.0 release authorized; local installer build passed;
+  clean-machine and WinGet validation pending
+- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.6.0`
 
 ## Executive recommendation
 
@@ -25,10 +24,11 @@ It performs no automatic checks and does not update source, WinGet, or NuGet
 installations. A release must include the Playwright driver files required by
 browser workflows; a lone `deco.exe` is not a complete payload.
 
-The v0.4.0 direct installer is now available from GitHub Releases. Distribution
-is still incomplete: the source installer remains maintainer-oriented, the
-WinGet manifests still contain placeholder metadata, no automated release
-workflow exists, and clean-machine validation is pending.
+The v0.6.0 direct installer is staged for its authorized GitHub release.
+Distribution is still incomplete: clean-machine validation remains pending,
+and the upstream WinGet submission has not been accepted. WinGet is not
+publicly available until its manifest is accepted and discoverable in the
+default source.
 
 ## 0. Distribution contract
 
@@ -95,12 +95,12 @@ dependency compatibility, or measured size make it unsuitable.
 
 | Area | Current state | Consequence |
 |---|---|---|
-| Application | `net10.0`, `AssemblyName=deco`, version `0.4.0`; Windows workflows and Playwright integrations. | Start with Windows x64; verify any additional RID independently. |
+| Application | `net10.0`, `AssemblyName=deco`, version `0.6.0`; Windows workflows and Playwright integrations. | Start with Windows x64; verify any additional RID independently. |
 | Local installer | `packaging/install.ps1` publishes from the repository, checks the .NET 10 runtime, then copies the executable and `.playwright` driver tree into `%LOCALAPPDATA%\Programs\deco`. | It is a maintainer/source-checkout installer, not yet a consumer installer; publishing also requires an SDK, which the current preflight does not state. |
-| WinGet | Three manifests exist under `packaging/winget/`, but they reference version `0.1.0`, contain `REPLACE_ON_RELEASE`, and use the old `DevEcosystem/DevCli` release URL. | They are examples, not submit-ready manifests. Update their package metadata and schema before submission. |
+| WinGet | The three manifests under `packaging/winget/` remain on v0.4.0 until the exact v0.6.0 release digest is published. | Update and validate the manifests against the published asset; Community Repository acceptance remains an external gate. |
 | NuGet tool | `PackAsTool=true`, `ToolCommandName=deco`, and package ID `DevEcosystem.Deco` are set. | Packaging support exists, but public publication and clean-machine install/update tests are not evidenced. |
-| CI/release | No `.github/workflows` directory or automated release pipeline was found. | The v0.4.0 release was built and published manually; future tags do not yet produce artifacts automatically. |
-| Docs | README and `packaging/README.md` document the direct v0.4.0 installer; WinGet and NuGet remain unpublished. | Clean-machine validation and update application against a later release remain pending. |
+| CI/release | A least-privilege Windows workflow builds, tests, stages, validates, and publishes explicitly tagged stable releases. | The v0.6.0 release is owner-authorized; clean Windows runs and the updater must still be evidenced. |
+| Docs | README and `packaging/README.md` document the direct v0.6.0 installer; WinGet and NuGet remain unpublished. | Clean-machine validation and update application against a later release remain pending. |
 | Browser payload | The installer explicitly copies `src/DevCli/bin/Release/net10.0/.playwright`. Portal flows also rely on the installed Edge channel. | Release packaging must preserve the driver directory next to `deco.exe`; a ZIP containing only the EXE will break portal flows. |
 | Platform floor | README and WinGet manifest target Windows 10 version 1809 or later. | Keep that floor only if the published .NET 10 and browser dependencies pass on it; test both the oldest supported Windows and current Windows 11. |
 

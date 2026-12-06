@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.3.0 SHIPPED** (sandbox capture MVP); **v0.4.0 IN PROGRESS** (Sandbox resilience/diagnostics and explicit WACK reporting).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -133,9 +133,9 @@ Exit codes: `0` ok · `1` error · `2` usage/auth-needed (old `3`/`4` fold into 
 | **v0.2.0 ✅ DONE (outsider-ready foundations)** | Manifest schema v2 (`locales`, `paths{}`, `capture{}`) + resolved `ProjectContext`; flag > manifest > legacy everywhere (locales, VM name/user, `DECO_STORE_*` envs, layout dirs); `deco doctor`; `deco init` + tokenized templates; Formixa dogfood manifest | 313/313 tests (42 Core + 222 Commands + 49 Infra); Formixa dry-runs byte-identical; fresh-clone smoke: init→doctor, zero Formixa strings in generated files |
 | **v0.3.0 ✅ DONE (sandbox capture MVP)** | `sandbox provision` (FlaUI-net48 guest stack) + `sandbox capture` (.wsb, sentinel protocol, teardown; `--exe/--msix/--plan/--preflight-only/--self-test/--dry-run`); ScreenshotPlan v2 (`launch{}` + per-shot `steps[]`); guest runner `guest/capture.ps1` (embedded + pinned) | Host-run guest self-test green; Formixa main window captured (dark Home + dialog); v2 plan `click name:OK` dismisses dialog, both states captured; live Sandbox boot pending (feature absent here — fail-fast gate proven) |
 | **v0.3.x (follow-up)** | Full-matrix `shots test` interchange between Sandbox and VM screenshots | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
-| **v0.4.0 🟡 IN PROGRESS** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | Release build and all tests green; WACK report policy behavior verified; live `sandbox diagnose` proof and broader Store diagnosis remain |
-| **v0.5.0 (planned)** | Outsider onboarding: `init` wizard, `onboard` guide, docs overhaul, validation on a second real app | Second app reaches Store flighting on public docs alone |
-| **v0.6.0 🟡 IN PROGRESS (initial direct release)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | v0.4.0 direct installer released; WinGet and clean Windows x64/SDK-free validation remain |
+| **v0.4.0 ✅ SHIPPED** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | v0.4.0 direct installer released; WACK report policy behavior and direct-update implementation verified |
+| **v0.5.0 🟡 IN PROGRESS** | Optional guided `init`, read-only `onboard`, workflow-scoped `doctor`, first-use and Store guides | Generic implementation and docs are in place; second-app owner, publication state, and authorized tester path are not selected, so pilot acceptance remains blocked |
+| **v0.6.0 🟡 IN PROGRESS (distribution completion)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | v0.6.0 release workflow and installer validation implemented; publish, refresh the exact WinGet digest, clean Windows x64/SDK-free proof, and upstream acceptance remain |
 | **v0.7–v0.9 (planned)** | Matrix hardening: 4+ locales, WPF packaged/unpackaged, CI templates, support story | — |
 | **v1.0 (planned)** | Stability contract: frozen command surface + manifest schema + deprecation policy + docs + support | External user installs→inits→captures→submits→certifies with zero maintainer contact |
 
@@ -326,3 +326,25 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
 * Actual update download/application awaits a newer stable release, and
   clean-machine verification remains pending. The checksum provides
   integrity checking, not publisher authentication.
+
+### v0.5.0 — onboarding foundations (pilot deferred)
+
+* Added optional `deco init --interactive` with explicit project-file choice,
+  configuration preview, confirmation, `--force` overwrite consent, and
+  preservation of existing manifest settings. Existing explicit init flags
+  remain noninteractive.
+* Initialization writes are staged and rolled back on failure. Removed the
+  unhosted `decoschema.local` reference from generated and template manifests.
+* Added read-only `deco onboard` and workflow-scoped `doctor`; basic checks
+  no longer probe or fail on missing SDK/runtime, Store, Hyper-V, or Sandbox
+  tooling. Live portal login remains opt-in.
+* Added first-use, Store workflow, troubleshooting, and command-reference
+  guides. Clarified Partner Center first-publication requirements and
+  private-audience versus package-flight terminology.
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
+  `dotnet test DevCli.slnx -c Release` → **412/412 passed** (42 Core,
+  294 Commands, 76 Infrastructure).
+* Pilot selection was explicitly deferred. No second-app repository was
+  inspected or changed, and no Store price, audience, submission, or
+  publication action was performed. The v0.5.0 end-to-end acceptance gate
+  remains open.

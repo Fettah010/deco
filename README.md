@@ -11,7 +11,7 @@ Microsoft remains responsible for certification and publication.
 
 | Platform | Runtime | Current source version | License |
 |---|---|---|---|
-| Windows 10 1809+ | .NET 10 | `0.4.0` | MIT |
+| Windows 10 1809+ | .NET 10 | `0.6.0` | MIT |
 
 ## What you can do
 
@@ -39,12 +39,15 @@ Run `deco <command> --help` for the complete options and examples.
 - Windows Sandbox for `deco sandbox` workflows; it is available on supported
   Windows editions with virtualization enabled.
 
-Use `deco doctor` to check the local environment and get actionable guidance.
-`deco doctor --full` also runs the live Partner Center login check.
+Start with `deco onboard` for the read-only app-to-Store path. `deco doctor`
+defaults to project configuration only; choose `--workflow build`,
+`store-portal`, `store-api`, `hyperv`, or `sandbox` to check prerequisites for
+that task. `--full` is an explicit live portal-login check and requires
+`--workflow store-portal` or `--workflow all`.
 
 ## Install from GitHub Releases
 
-Download and run [`deco-0.4.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.4.0).
+Download and run [`deco-0.6.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.6.0).
 The per-user wizard lets you choose an install folder, add `deco` to your
 current-user PATH, and optionally enable PowerShell completions. No .NET
 runtime or elevation is required for basic CLI use.
@@ -54,12 +57,15 @@ from the same release before running it; this detects corruption but does not
 authenticate the publisher. For example, from the download folder:
 
 ```powershell
-$expected = (Get-Content .\deco-0.4.0-win-x64-setup.exe.sha256).Split(' ')[0]
-$actual = (Get-FileHash .\deco-0.4.0-win-x64-setup.exe -Algorithm SHA256).Hash
+$expected = (Get-Content .\deco-0.6.0-win-x64-setup.exe.sha256).Split(' ')[0]
+$actual = (Get-FileHash .\deco-0.6.0-win-x64-setup.exe -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
-WinGet is not published yet.
+WinGet is not yet available through the default source. The v0.6.0 manifest
+must be validated and accepted upstream before advertising installation with
+WinGet. Do not claim the package is available until
+`winget search DevEcosystem.Deco` succeeds against the default source.
 
 For direct Inno Setup installs, `deco update` checks for a newer stable
 release without changing anything. `deco update --install` requires explicit
@@ -94,7 +100,7 @@ free Inno Setup 6 compiler:
 The script builds the solution, runs its tests, and writes
 `artifacts\deco-<version>-win-x64-setup.exe`. The wizard offers an install
 folder, a current-user PATH option, and optional PowerShell completions. This
-locally built installer is unsigned; the published v0.4.0 installer is
+locally built installer is unsigned; the published v0.6.0 installer is
 available from the release link above.
 
 For packaging details, see [`packaging/README.md`](packaging/README.md). The
@@ -106,16 +112,18 @@ distribution channels and remaining release gates are described in the
 From your app repository:
 
 ```powershell
-deco init --app-id MyApp --locales en-US
-deco doctor
-deco vm capture --dry-run
-deco sandbox diagnose --dry-run
-deco store listings --preview
+deco onboard
+deco doctor --workflow basic
+deco init --interactive
+deco info
 ```
 
-These commands onboard the repository, inspect prerequisites, and preview
-capture and listing workflows without making release changes. `deco init`
-creates `.devcli.json` and a `Scripts/dev.ps1` shim.
+The wizard previews the manifest and files before writing. It refuses to
+replace existing files unless `--force` is supplied and the replacement is
+confirmed. For scripts and CI, keep using explicit flags, for example
+`deco init --app-id MyApp --locales en-US`. Neither onboarding command signs
+in or contacts Partner Center. See the [getting-started
+guide](docs/GETTING-STARTED.md) for the full first-repository journey.
 
 ## Command guide
 
@@ -192,6 +200,10 @@ environment variables or explicit inputs; `deco` does not print secret values.
 
 | Guide | Description |
 |---|---|
+| [Getting started](docs/GETTING-STARTED.md) | Install, inspect prerequisites, initialize a repository, and validate locally. |
+| [Store release walkthrough](docs/STORE-RELEASE-WALKTHROUGH.md) | Separate local preparation from Partner Center owner decisions and tester distribution. |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Map common problems to scoped diagnostics and safe next steps. |
+| [Command reference](docs/COMMANDS.md) | Summarize command purpose and side effects; use executable help for exact options. |
 | [Roadmap](docs/DEVCLI-PLAN.md) | Project plan, milestones, and verification log. |
 | [Distribution plan](docs/DISTRIBUTION-AND-INSTALLATION-PLAN.md) | Research and phases for public installation, updates, and onboarding. |
 | [Cutover guide](docs/CUTOVER.md) | Migrate a script-based repository to `deco`. |

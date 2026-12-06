@@ -3,10 +3,13 @@
 ## Distribution status
 
 The direct Windows x64 installer is published in the
-[v0.4.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.4.0).
-The WinGet and NuGet channels are **not published yet**. Files under
-`packaging/winget/` are historical drafts with placeholder metadata; do not
-submit or distribute them as current packages.
+[v0.6.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.0).
+The WinGet package is **engineering-ready but not upstream-published**; its
+manifests are being refreshed from the exact published v0.6.0 installer and
+SHA-256 before upstream submission.
+NuGet publication remains deferred. Files under `packaging/winget/` are
+submit-ready candidates only after local manifest validation and a maintainer
+performs the WinGet Community Repository submission.
 
 The current PowerShell installer is for maintainers installing from a source
 checkout. It builds `deco.exe` locally, so it is not the eventual
@@ -36,7 +39,7 @@ they are required for browser workflows. The uninstaller removes the installed
 files and the PATH/profile integrations managed by the installer; it does not
 remove project data outside the install folder.
 
-Local builds are unsigned. The published v0.4.0 installer is also unsigned;
+Local builds are unsigned. The published v0.6.0 installer is also unsigned;
 the release includes a SHA-256 sidecar, which detects corruption but does not
 authenticate the publisher. Clean-machine validation remains pending.
 
@@ -103,7 +106,7 @@ alias or shim should target this build output rather than a packaged release.
   versioned Inno Setup installers from GitHub Releases. Users will install,
   update, and remove the package with WinGet after the community manifest is
   accepted.
-- **Direct download:** the v0.4.0 Inno Setup installer and SHA-256 sidecar are
+- **Direct download:** the v0.6.0 Inno Setup installer and SHA-256 sidecar are
   available from the GitHub release linked above.
 - **NuGet global tool:** optional channel for .NET developers after package
   contents, runtime requirements, and browser-driver behavior are validated.

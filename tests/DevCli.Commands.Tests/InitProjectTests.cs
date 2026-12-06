@@ -70,8 +70,49 @@ public sealed class InitProjectTests : IDisposable
     {
         string json = InitProject.BuildManifest(Plan(storeId: "", vmName: null));
 
+        Assert.DoesNotContain("$schema", json);
         Assert.DoesNotContain("storeAppId", json);
         Assert.DoesNotContain("capture", json);
+    }
+
+    [Fact]
+    public void BuildManifest_PreservesExistingProjectSettingsForWizard()
+    {
+        var existing = new Core.ProjectManifest
+        {
+            AppId = "Original",
+            Csproj = "App.csproj",
+            Protocol = "sample://",
+            DefaultPublisher = "CN=Sample",
+            Channels = ["stable", "beta"],
+            Features = new Dictionary<string, string> { ["updates"] = "velopack" },
+            Paths = new Core.ManifestPaths { MsixDir = "Output/Msix" },
+            Capture = new Core.ManifestCapture { VmName = "CaptureVM", VmUser = "capture" },
+        };
+        var plan = new InitProject.Plan(_tmp, "SampleApp", "App.csproj", "9ABC",
+            ["en-US"], "CaptureVM", "capture", Force: true, DryRun: false, ExistingManifest: existing);
+
+        using var document = System.Text.Json.JsonDocument.Parse(InitProject.BuildManifest(plan));
+        System.Text.Json.JsonElement root = document.RootElement;
+
+        Assert.Equal("SampleApp", root.GetProperty("appId").GetString());
+        Assert.Equal("sample://", root.GetProperty("protocol").GetString());
+        Assert.Equal("CN=Sample", root.GetProperty("defaultPublisher").GetString());
+        Assert.Equal("Output/Msix", root.GetProperty("paths").GetProperty("msixDir").GetString());
+        Assert.Equal("CaptureVM", root.GetProperty("capture").GetProperty("vmName").GetString());
+        Assert.Equal("velopack", root.GetProperty("features").GetProperty("updates").GetString());
+    }
+
+    [Fact]
+    public void BuildManifest_CanClearAnExistingCsprojWhenWizardSelectionIsNone()
+    {
+        var existing = new Core.ProjectManifest { AppId = "Original", Csproj = "Old.csproj" };
+        var plan = new InitProject.Plan(_tmp, "SampleApp", null, null, ["en-US"],
+            null, null, Force: true, DryRun: false, ExistingManifest: existing, ClearCsproj: true);
+
+        using var document = System.Text.Json.JsonDocument.Parse(InitProject.BuildManifest(plan));
+
+        Assert.False(document.RootElement.TryGetProperty("csproj", out _));
     }
 
     [Fact]
@@ -114,6 +155,47 @@ public sealed class InitProjectTests : IDisposable
         Assert.False(r.ManifestWritten);
         Assert.False(r.ShimWritten);
         Assert.False(File.Exists(r.ManifestPath));
+    }
+
+    [Fact]
+    public void Run_WriteFailureDoesNotLeavePartialManifest()
+    {
+        File.WriteAllText(Path.Combine(_tmp, "Scripts"), "not a directory");
+
+        var ex = Assert.Throws<Core.DecoException>(() => InitProject.Run(Plan()));
+
+        Assert.Equal("init-write", ex.Reason);
+        Assert.False(File.Exists(Path.Combine(_tmp, ".devcli.json")));
+        Assert.Empty(Directory.GetFiles(_tmp, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void InitWizard_RequiresExplicitChoiceWhenCandidatesAreAmbiguous()
+    {
+        string first = Path.Combine(_tmp, "A.csproj");
+        string second = Path.Combine(_tmp, "B.csproj");
+        File.WriteAllText(first, "<Project />");
+        File.WriteAllText(second, "<Project />");
+
+        string[] candidates = InitWizard.FindCsprojCandidates(_tmp);
+
+        Assert.Equal([first, second], candidates);
+        Assert.Null(InitWizard.SelectCsprojCandidate(candidates, 0));
+        Assert.Equal(second, InitWizard.SelectCsprojCandidate(candidates, 2));
+        var ex = Assert.Throws<Core.DecoException>(() => InitWizard.SelectCsprojCandidate(candidates, 3));
+        Assert.Equal("init-project-selection", ex.Reason);
+    }
+
+    [Theory]
+    [InlineData("n")]
+    [InlineData("")]
+    public void InitWizard_DeclinedConfirmationDoesNotAuthorizeWriting(string answer)
+    {
+        using var input = new StringReader(answer);
+        using var output = new StringWriter();
+
+        Assert.False(InitWizard.ConfirmWrite(input, output));
+        Assert.Contains("Write the proposed files?", output.ToString());
     }
 
     [Fact]

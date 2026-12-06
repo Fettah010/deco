@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [string]$OutputDirectory = 'artifacts',
-    [switch]$Force
+    [switch]$Force,
+    [ValidatePattern('^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')]
+    [string]$ReleaseTag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,6 +26,33 @@ $version = [string]$project.Project.PropertyGroup.Version
 if ([string]::IsNullOrWhiteSpace($version))
 {
     throw "Could not read Version from $projectFile."
+}
+
+$assemblyVersion = [string]$project.Project.PropertyGroup.AssemblyVersion
+$fileVersion = [string]$project.Project.PropertyGroup.FileVersion
+$informationalVersion = [string]$project.Project.PropertyGroup.InformationalVersion
+if ($version -ne $informationalVersion)
+{
+    throw "Version '$version' does not match InformationalVersion '$informationalVersion'."
+}
+$numericVersionCore = ($version -split '[-+]', 2)[0]
+$expectedNumericVersion = $numericVersionCore
+if ($numericVersionCore.Split('.').Count -eq 3) { $expectedNumericVersion += '.0' }
+if ($assemblyVersion -ne $expectedNumericVersion)
+{
+    throw "AssemblyVersion '$assemblyVersion' does not match Version '$version'."
+}
+if ($fileVersion -ne $expectedNumericVersion)
+{
+    throw "FileVersion '$fileVersion' does not match Version '$version'."
+}
+if (-not [string]::IsNullOrWhiteSpace($ReleaseTag))
+{
+    $tagVersion = $ReleaseTag.TrimStart('v')
+    if ($tagVersion -match '-' -or $tagVersion -ne $version)
+    {
+        throw "ReleaseTag '$ReleaseTag' is not an authorized match for Version '$version'."
+    }
 }
 
 $numericVersion = ($version -split '[-+]', 2)[0]

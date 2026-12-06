@@ -6,6 +6,28 @@ All notable changes to `deco` (DevEcosystem Commander).
 > shipped). Until then, phase milestones ship as v0.0.x.
 > Phase map: v0.0.1 = Phase 0 through v0.0.8 = Phase 3d; v0.0.9 = Phase 4.
 
+## [Unreleased]
+
+## [0.6.0] - 2026-12-06 — Windows distribution and onboarding
+
+### Added
+
+- Stable Windows x64 release workflow and staged-installer validation,
+  including synchronized version and SHA-256 checks.
+- `deco onboard`, optional `deco init --interactive`, workflow-scoped doctor
+  checks, and first-use, Store, troubleshooting, and command-reference guides.
+
+### Improved
+
+- Basic doctor checks no longer require optional SDK, Store, Hyper-V, or
+  Sandbox tooling.
+- Generated manifests no longer advertise an unhosted JSON Schema URL.
+
+### Distribution status
+
+- WinGet manifests will be refreshed with the published v0.6.0 asset digest
+  before upstream submission. NuGet publication remains deferred.
+
 ## [0.4.0] - 2026-12-05 — sandbox diagnostics and direct installer updates
 
 ### Added

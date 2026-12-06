@@ -12,6 +12,7 @@ static partial class Program
         bool noAnsi,
         string vm,
         string user,
+        string workflow,
         bool full,
         CancellationToken cancellationToken)
     {
@@ -22,6 +23,21 @@ static partial class Program
         }
 
         format = format.Trim().ToLowerInvariant();
+        workflow = string.IsNullOrWhiteSpace(workflow)
+            ? full ? "all" : "basic"
+            : workflow.Trim().ToLowerInvariant();
+        if (!DoctorChecks.IsWorkflow(workflow))
+        {
+            Console.Error.WriteLine($"Error: Unknown workflow '{workflow}'. Choose: {string.Join(", ", DoctorChecks.Workflows)}.");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        if (full && workflow is not ("store-portal" or "all"))
+        {
+            Console.Error.WriteLine("Error: --full requires --workflow store-portal or --workflow all.");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
         ProjectContext ctx;
         try
         {
@@ -45,8 +61,11 @@ static partial class Program
                     return (result.LoggedIn, result.Engine);
                 }, ct).ConfigureAwait(false)
                 : null,
-            cancellationToken: cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken,
+            workflow: workflow).ConfigureAwait(false);
 
+        int fails = checks.Count(c => c.Status == DoctorChecks.Fail);
+        int warns = checks.Count(c => c.Status == DoctorChecks.Warn);
         if (format == "json")
         {
             EmitJson(new
@@ -54,6 +73,7 @@ static partial class Program
                 tool = CliConstants.ToolName,
                 version = CliConstants.Version,
                 command = "doctor",
+                workflow,
                 checks = checks.Select(c => new
                 {
                     id = c.Id,
@@ -73,15 +93,14 @@ static partial class Program
                     Console.WriteLine($"      fix: {c.Fix}");
                 }
             }
+
+            Console.WriteLine(fails > 0
+                ? $"DOCTOR: {fails} failing check(s), {warns} warning(s)."
+                : warns > 0
+                    ? $"DOCTOR: clean with {warns} warning(s)."
+                    : "DOCTOR: all green.");
         }
 
-        int fails = checks.Count(c => c.Status == DoctorChecks.Fail);
-        int warns = checks.Count(c => c.Status == DoctorChecks.Warn);
-        Console.WriteLine(fails > 0
-            ? $"DOCTOR: {fails} failing check(s), {warns} warning(s)."
-            : warns > 0
-                ? $"DOCTOR: clean with {warns} warning(s)."
-                : "DOCTOR: all green.");
         return fails == 0 ? ExitCodes.Success : ExitCodes.Error;
     }
 }

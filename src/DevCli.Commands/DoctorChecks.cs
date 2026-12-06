@@ -13,8 +13,13 @@ public static class DoctorChecks
     public const string Warn = "warn";
     public const string Fail = "fail";
     public const string Skip = "skip";
+    public static readonly string[] Workflows =
+        ["basic", "build", "store-portal", "store-api", "hyperv", "sandbox", "all"];
 
     public sealed record Check(string Id, string Status, string Detail, string Fix);
+
+    public static bool IsWorkflow(string workflow) =>
+        Workflows.Contains(workflow, StringComparer.OrdinalIgnoreCase);
 
     public static async Task<List<Check>> RunAllAsync(
         Core.ProjectContext ctx,
@@ -25,8 +30,26 @@ public static class DoctorChecks
         Func<string, string?>? envLookup = null,
         Func<string[]>? pathDirs = null,
         Func<CancellationToken, Task<Check>>? loginProbe = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string workflow = "all")
     {
+        workflow = workflow.Trim().ToLowerInvariant();
+        if (!IsWorkflow(workflow))
+        {
+            throw new Core.DecoException(
+                $"Unknown doctor workflow '{workflow}'. Choose: {string.Join(", ", Workflows)}.",
+                "doctor-workflow",
+                Core.ExitCodes.UsageOrAuthNeeded);
+        }
+
+        if (full && workflow is not ("store-portal" or "all"))
+        {
+            throw new Core.DecoException(
+                "--full requires the store-portal or all workflow.",
+                "doctor-full-workflow",
+                Core.ExitCodes.UsageOrAuthNeeded);
+        }
+
         if (full && loginProbe is null)
         {
             throw new ArgumentNullException(nameof(loginProbe), "Full doctor checks require a portal-login probe.");
@@ -35,24 +58,73 @@ public static class DoctorChecks
         envLookup ??= Environment.GetEnvironmentVariable;
         pathDirs ??= () => (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
-        var checks = new List<Check>
+        var checks = new List<Check>();
+        switch (workflow)
         {
-            await DotnetSdkAsync(runner, cancellationToken).ConfigureAwait(false),
-            await DotnetRuntimeAsync(runner, cancellationToken).ConfigureAwait(false),
-            await MsstoreCliAsync(runner, pathDirs(), cancellationToken).ConfigureAwait(false),
-            EntraEnv(envLookup),
-            Manifest(ctx),
-            CaptureVm(ctx, vmFlag, userFlag),
-            PortalProfile(ctx),
-        };
-        Check hyper = await HyperVAsync(runner, cancellationToken).ConfigureAwait(false);
-        checks.Add(hyper);
-        checks.Add(await SandboxAsync(runner, cancellationToken: cancellationToken).ConfigureAwait(false));
-        checks.Add(await VmExistsAsync(ctx, runner, vmFlag, hyper.Status == Pass, cancellationToken)
-            .ConfigureAwait(false));
+            case "basic":
+                checks.Add(Manifest(ctx));
+                break;
+            case "build":
+                checks.Add(Manifest(ctx));
+                checks.Add(await DotnetSdkAsync(runner, cancellationToken).ConfigureAwait(false));
+                checks.Add(await DotnetRuntimeAsync(runner, cancellationToken).ConfigureAwait(false));
+                break;
+            case "store-portal":
+                checks.Add(Manifest(ctx));
+                checks.Add(PortalProfile(ctx));
+                break;
+            case "store-api":
+                checks.Add(Manifest(ctx));
+                checks.Add(await MsstoreCliAsync(runner, pathDirs(), cancellationToken).ConfigureAwait(false));
+                checks.Add(EntraEnv(envLookup));
+                break;
+            case "hyperv":
+                checks.Add(Manifest(ctx));
+                checks.Add(CaptureVm(ctx, vmFlag, userFlag));
+                Check hyper = await HyperVAsync(runner, cancellationToken).ConfigureAwait(false);
+                checks.Add(hyper);
+                checks.Add(await VmExistsAsync(ctx, runner, vmFlag, hyper.Status == Pass, cancellationToken)
+                    .ConfigureAwait(false));
+                break;
+            case "sandbox":
+                checks.Add(Manifest(ctx));
+                checks.Add(await SandboxAsync(runner, cancellationToken: cancellationToken).ConfigureAwait(false));
+                break;
+            case "all":
+                checks.Add(await DotnetSdkAsync(runner, cancellationToken).ConfigureAwait(false));
+                checks.Add(await DotnetRuntimeAsync(runner, cancellationToken).ConfigureAwait(false));
+                checks.Add(await MsstoreCliAsync(runner, pathDirs(), cancellationToken).ConfigureAwait(false));
+                checks.Add(EntraEnv(envLookup));
+                checks.Add(Manifest(ctx));
+                checks.Add(CaptureVm(ctx, vmFlag, userFlag));
+                checks.Add(PortalProfile(ctx));
+                Check allHyper = await HyperVAsync(runner, cancellationToken).ConfigureAwait(false);
+                checks.Add(allHyper);
+                checks.Add(await SandboxAsync(runner, cancellationToken: cancellationToken).ConfigureAwait(false));
+                checks.Add(await VmExistsAsync(ctx, runner, vmFlag, allHyper.Status == Pass, cancellationToken)
+                    .ConfigureAwait(false));
+                break;
+        }
+
         if (full)
         {
             checks.Add(await loginProbe!(cancellationToken).ConfigureAwait(false));
+        }
+
+        string[] requiredChecks = workflow switch
+        {
+            "build" => ["dotnet-sdk", "dotnet-runtime"],
+            "store-api" => ["msstore-cli", "entra-env"],
+            "hyperv" => ["hyperv"],
+            "sandbox" => ["sandbox"],
+            _ => [],
+        };
+        for (int i = 0; i < checks.Count; i++)
+        {
+            if (checks[i].Status == Warn && requiredChecks.Contains(checks[i].Id, StringComparer.Ordinal))
+            {
+                checks[i] = checks[i] with { Status = Fail };
+            }
         }
 
         return checks;

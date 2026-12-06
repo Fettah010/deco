@@ -50,12 +50,14 @@ static partial class Program
             pr.GetValue(formatOption) ?? "table",
             pr.GetValue(noAnsiOption)));
 
-        var doctor = new Command("doctor", "Check the environment + repo config for release readiness (changes nothing). E.g. deco doctor --full");
+        var doctor = new Command("doctor", "Check prerequisites for one workflow (read-only). Default: basic.");
         var dVm = new Option<string>("--vm") { Description = "Check a specific capture VM (default: manifest or legacy)." };
         var dUser = new Option<string>("--user") { Description = "Guest user for the VM check (default: manifest or legacy)." };
-        var dFull = new Option<bool>("--full") { Description = "Include the live portal-login check (starts a headless browser, ~1 min)." };
+        var dWorkflow = new Option<string>("--workflow") { Description = "Workflow: basic|build|store-portal|store-api|hyperv|sandbox|all (default: basic)." };
+        var dFull = new Option<bool>("--full") { Description = "For store-portal or all, include the live portal-login check (starts a headless browser)." };
         doctor.Options.Add(dVm);
         doctor.Options.Add(dUser);
+        doctor.Options.Add(dWorkflow);
         doctor.Options.Add(dFull);
         root.Subcommands.Add(doctor);
         doctor.SetAction((ParseResult pr, CancellationToken cancellationToken) => RunDoctorAsync(
@@ -65,6 +67,7 @@ static partial class Program
             pr.GetValue(noAnsiOption),
             pr.GetValue(dVm) ?? string.Empty,
             pr.GetValue(dUser) ?? string.Empty,
+            pr.GetValue(dWorkflow) ?? string.Empty,
             pr.GetValue(dFull),
             cancellationToken));
 
@@ -75,6 +78,7 @@ static partial class Program
         var iLocales = new Option<string>("--locales") { Description = "Comma-separated BCP-47 locales (default: en-US)." };
         var iVmName = new Option<string>("--vm-name") { Description = "Capture VM name (optional)." };
         var iVmUser = new Option<string>("--vm-user") { Description = "Capture VM user (optional)." };
+        var iInteractive = new Option<bool>("--interactive") { Description = "Guide configuration, preview files, and confirm before writing." };
         var iForce = new Option<bool>("--force") { Description = "Overwrite existing .devcli.json / dev.ps1." };
         var iDryRun = new Option<bool>("--dry-run") { Description = "Print the plan, write nothing." };
         init.Options.Add(iAppId);
@@ -83,6 +87,7 @@ static partial class Program
         init.Options.Add(iLocales);
         init.Options.Add(iVmName);
         init.Options.Add(iVmUser);
+        init.Options.Add(iInteractive);
         init.Options.Add(iForce);
         init.Options.Add(iDryRun);
         root.Subcommands.Add(init);
@@ -97,8 +102,17 @@ static partial class Program
             pr.GetValue(iLocales) ?? string.Empty,
             pr.GetValue(iVmName) ?? string.Empty,
             pr.GetValue(iVmUser) ?? string.Empty,
+            pr.GetValue(iInteractive),
             pr.GetValue(iForce),
             pr.GetValue(iDryRun)));
+
+        var onboard = new Command("onboard", "Show the read-only app-to-Store onboarding path, prerequisites, and owner-controlled steps.");
+        root.Subcommands.Add(onboard);
+        onboard.SetAction((ParseResult pr) => RunOnboard(
+            pr.GetValue(projectOption),
+            pr.GetValue(verbosityOption) ?? "normal",
+            pr.GetValue(formatOption) ?? "table",
+            pr.GetValue(noAnsiOption)));
 
         var versionCmd = new Command("version", "Version utilities (csproj quad-sync, CHANGELOG stubs).");
         root.Subcommands.Add(versionCmd);
