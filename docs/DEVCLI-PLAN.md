@@ -338,6 +338,9 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   298 Commands, 76 Infrastructure).
 * The existing v0.6.0 binary cannot acquire this behavior remotely; users
   must invoke `deco update --install` once to upgrade to v0.6.1.
+* Published v0.6.1 from the exact pushed tag; the Windows workflow passed
+  build, tests, staged-artifact validation, and release publication. The
+  WinGet manifests now match the published installer digest.
 * A clean-machine update handoff remains pending.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)

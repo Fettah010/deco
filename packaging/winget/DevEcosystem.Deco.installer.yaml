@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
 PackageIdentifier: DevEcosystem.Deco
-PackageVersion: 0.6.0
+PackageVersion: 0.6.1
 Platform:
 - Windows.Desktop
 MinimumOSVersion: 10.0.17763.0
@@ -10,8 +10,8 @@ InstallModes:
 Installers:
 - Architecture: x64
   InstallerType: inno
-  InstallerUrl: https://github.com/Fettah010/deco/releases/download/v0.6.0/deco-0.6.0-win-x64-setup.exe
-  InstallerSha256: db7002f02dbffb6f744ef638f6c677ec3e904d37109d19e86e90f728a95b4bf3
+  InstallerUrl: https://github.com/Fettah010/deco/releases/download/v0.6.1/deco-0.6.1-win-x64-setup.exe
+  InstallerSha256: a229bdb35c48aca59aef4107bf6e838ee6771028986362f59881c79f8f760a7f
   Scope: user
   InstallerSwitches:
     Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
