@@ -3,9 +3,9 @@
 ## Distribution status
 
 The direct Windows x64 installer is published in the
-[v0.6.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.0).
+[v0.6.1 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.1).
 The WinGet package is **engineering-ready but not upstream-published**; its
-manifests target the published v0.6.0 installer and its exact SHA-256. Upstream
+manifests will target the published v0.6.1 installer and its exact SHA-256. Upstream
 validation and acceptance are still required before users can install it from
 the default WinGet source.
 NuGet publication remains deferred. Files under `packaging/winget/` are
@@ -40,24 +40,28 @@ they are required for browser workflows. The uninstaller removes the installed
 files and the PATH/profile integrations managed by the installer; it does not
 remove project data outside the install folder.
 
-Local builds are unsigned. The published v0.6.0 installer is also unsigned;
+Local builds are unsigned. The published v0.6.1 installer is also unsigned;
 the release includes a SHA-256 sidecar, which detects corruption but does not
 authenticate the publisher. Clean-machine validation remains pending.
 
-An Inno Setup installation supports an explicit CLI update check:
+An Inno Setup installation supports a CLI update flow:
 
 ```powershell
 deco update
-deco update --install
+deco update --check
 ```
 
-Checking is read-only. Installation requires confirmation, downloads the
-version-matched setup and SHA-256 asset, verifies the installer, then starts
-the normal cancelable setup wizard after the running CLI exits. There are no
-automatic checks or forced updates. The updater does not apply to source,
-WinGet, or NuGet installations, and cannot install anything until a stable
-GitHub release publishes both required assets. The checksum detects
-corruption; it does not authenticate the currently unsigned publisher.
+`deco update` checks for a newer stable release and, for a recognized Inno
+Setup install, offers to download and apply it after confirmation. v0.6.0
+users must run `deco update --install` once to upgrade because their existing
+binary has the previous check-only behavior. The updater fetches
+the version-matched setup and SHA-256 asset, verifies the installer, then
+starts the normal cancelable setup wizard after the running CLI exits.
+`--check` remains read-only, `--yes` skips confirmation, and `--install` is
+retained for compatibility. There are no automatic checks or forced updates.
+The updater does not apply to source, WinGet, or NuGet installations. The
+checksum detects corruption; it does not authenticate the currently unsigned
+publisher.
 
 ## Install from a source checkout
 
@@ -107,7 +111,7 @@ alias or shim should target this build output rather than a packaged release.
   versioned Inno Setup installers from GitHub Releases. Users will install,
   update, and remove the package with WinGet after the community manifest is
   accepted.
-- **Direct download:** the v0.6.0 Inno Setup installer and SHA-256 sidecar are
+- **Direct download:** the v0.6.1 Inno Setup installer and SHA-256 sidecar are
   available from the GitHub release linked above.
 - **NuGet global tool:** optional channel for .NET developers after package
   contents, runtime requirements, and browser-driver behavior are validated.

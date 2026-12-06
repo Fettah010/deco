@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevCli.Commands;
 using DevCli.Core;
 using DevCli.Infrastructure;
 using Spectre.Console;
@@ -9,6 +10,7 @@ static partial class Program
         string verbosity,
         string format,
         bool noAnsi,
+        bool checkOnly,
         bool install,
         bool yes,
         bool dryRun,
@@ -19,9 +21,9 @@ static partial class Program
             return WriteUpdateError(globalError, "invalid-global-option", ExitCodes.UsageOrAuthNeeded, format);
         }
 
-        if (yes && !install)
+        if (checkOnly && (install || yes))
         {
-            return WriteUpdateError("--yes requires --install.", "invalid-update-options", ExitCodes.UsageOrAuthNeeded, format);
+            return WriteUpdateError("--check cannot be combined with --install or --yes.", "invalid-update-options", ExitCodes.UsageOrAuthNeeded, format);
         }
 
         try
@@ -32,7 +34,8 @@ static partial class Program
             bool installerSupported = OperatingSystem.IsWindows()
                 && new InnoSetupInstallationLocator().IsCurrentInnoSetupInstall(AppContext.BaseDirectory);
 
-            bool proceedingWithInstall = install && result.UpdateAvailable;
+            bool installRequested = UpdateInstallPolicy.ShouldInstall(checkOnly, install, installerSupported);
+            bool proceedingWithInstall = installRequested && result.UpdateAvailable;
             if (IsJson(format) && !proceedingWithInstall)
             {
                 EmitJson(new
@@ -64,7 +67,7 @@ static partial class Program
                 }
             }
 
-            if (!install || !result.UpdateAvailable)
+            if (!installRequested || !result.UpdateAvailable)
             {
                 return ExitCodes.Success;
             }
@@ -120,7 +123,7 @@ static partial class Program
                 if (IsJson(format) || Console.IsInputRedirected || Console.IsOutputRedirected)
                 {
                     return WriteUpdateError(
-                        "Confirmation is required. Run interactively or pass --yes with --install; the setup wizard remains cancelable.",
+                        "Confirmation is required. Run interactively or pass --yes; the setup wizard remains cancelable.",
                         "update-confirmation-required",
                         ExitCodes.UsageOrAuthNeeded,
                         format);

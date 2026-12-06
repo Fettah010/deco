@@ -31,7 +31,7 @@ substitute for owner approval.
 | `deco doctor --workflow sandbox` | Check Windows Sandbox prerequisites. |
 | `deco doctor --workflow all` | Run the broad local prerequisite matrix. |
 | `deco completions --shell powershell\|bash\|zsh` | Print shell completion code. |
-| `deco update` | Check for a newer stable release; `--install` explicitly starts the installer flow. |
+| `deco update` | Check for and offer to install a newer stable release; `--check` is read-only. |
 
 ## Build, packaging, and project assets
 

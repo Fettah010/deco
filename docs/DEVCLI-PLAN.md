@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer; WinGet and clean-machine closeout remain).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer; WinGet and clean-machine closeout remain); **v0.6.1 PATCH** (default update install flow).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -312,10 +312,10 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
 * `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
   `dotnet test DevCli.slnx -c Release` → **412/412 passed** (42 Core,
   294 Commands, 76 Infrastructure).
-* Added `deco update` (check-only default) and explicit `--install`; an
-  interactive confirmation is required unless `--yes` is given, and the
-  ordinary Inno Setup wizard remains cancelable. There are no background
-  checks or updates to source/package-manager installations.
+* Added `deco update` with a read-only default (`--check`) and explicit
+  `--install`; an interactive confirmation is required unless `--yes` is
+  given, and the ordinary Inno Setup wizard remains cancelable. There are no
+  background checks or updates to source/package-manager installations.
 * Offline tests cover stable version comparison, exact release assets,
   missing/prerelease/invalid assets, checksum verification and cleanup,
   plus preservation of an existing destination file.
@@ -328,6 +328,17 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   published manually. Clean-machine install/update proof and upstream WinGet
   acceptance remain pending. The checksum provides integrity checking, not
   publisher authentication.
+
+### v0.6.1 — direct update flow
+
+* `deco update` now offers installation by default for recognized Inno Setup
+  installs; `--check` is read-only and `--install` remains compatible.
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
+  `dotnet test DevCli.slnx -c Release` → **416/416 passed** (42 Core,
+  298 Commands, 76 Infrastructure).
+* The existing v0.6.0 binary cannot acquire this behavior remotely; users
+  must invoke `deco update --install` once to upgrade to v0.6.1.
+* A clean-machine update handoff remains pending.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 

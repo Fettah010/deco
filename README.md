@@ -11,7 +11,7 @@ Microsoft remains responsible for certification and publication.
 
 | Platform | Runtime | Current source version | License |
 |---|---|---|---|
-| Windows 10 1809+ | .NET 10 | `0.6.0` | MIT |
+| Windows 10 1809+ | .NET 10 | `0.6.1` | MIT |
 
 ## What you can do
 
@@ -22,7 +22,7 @@ Microsoft remains responsible for certification and publication.
 | Capture screenshots | `vm`, `sandbox`, `store shots` | Capture through Hyper-V or Windows Sandbox and prepare Store-ready assets. |
 | Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
 | Submit and monitor | `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Run staged Store workflows, keep evidence, and monitor certification. |
-| Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check for an opt-in direct-installer update, manage versions, generate project assets, and use supporting integrations. |
+| Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check and apply direct-installer updates, manage versions, generate project assets, and use supporting integrations. |
 
 Run `deco <command> --help` for the complete options and examples.
 
@@ -47,7 +47,7 @@ that task. `--full` is an explicit live portal-login check and requires
 
 ## Install from GitHub Releases
 
-Download and run [`deco-0.6.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.6.0).
+Download and run [`deco-0.6.1-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.6.1).
 The per-user wizard lets you choose an install folder, add `deco` to your
 current-user PATH, and optionally enable PowerShell completions. No .NET
 runtime or elevation is required for basic CLI use.
@@ -57,21 +57,25 @@ from the same release before running it; this detects corruption but does not
 authenticate the publisher. For example, from the download folder:
 
 ```powershell
-$expected = (Get-Content .\deco-0.6.0-win-x64-setup.exe.sha256).Split(' ')[0]
-$actual = (Get-FileHash .\deco-0.6.0-win-x64-setup.exe -Algorithm SHA256).Hash
+$expected = (Get-Content .\deco-0.6.1-win-x64-setup.exe.sha256).Split(' ')[0]
+$actual = (Get-FileHash .\deco-0.6.1-win-x64-setup.exe -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
-WinGet is not yet available through the default source. The v0.6.0 manifest
+WinGet is not yet available through the default source. The v0.6.1 manifest
 must be validated and accepted upstream before advertising installation with
 WinGet. Do not claim the package is available until
 `winget search DevEcosystem.Deco` succeeds against the default source.
 
 For direct Inno Setup installs, `deco update` checks for a newer stable
-release without changing anything. `deco update --install` requires explicit
-confirmation, verifies the version-matched installer checksum, and opens the
-cancelable setup wizard after `deco` exits. There are no background checks.
-Source, WinGet, and NuGet installs must use their own update methods.
+release and offers to download and apply it after confirmation. It verifies
+the version-matched installer checksum and opens the cancelable setup wizard
+after `deco` exits. Use `deco update --check` for a read-only check;
+`--install` remains a compatibility option, and `--yes` skips the prompt.
+There are no background checks. Source, WinGet, and NuGet installs must use
+their own update methods. Because a v0.6.0 binary still uses the old
+check-only behavior, upgrade it once with `deco update --install`; subsequent
+updates from v0.6.1 onward use the default prompt.
 
 ## Install from source (maintainers)
 
@@ -100,7 +104,7 @@ free Inno Setup 6 compiler:
 The script builds the solution, runs its tests, and writes
 `artifacts\deco-<version>-win-x64-setup.exe`. The wizard offers an install
 folder, a current-user PATH option, and optional PowerShell completions. This
-locally built installer is unsigned; the published v0.6.0 installer is
+locally built installer is unsigned; the published v0.6.1 installer is
 available from the release link above.
 
 For packaging details, see [`packaging/README.md`](packaging/README.md). The

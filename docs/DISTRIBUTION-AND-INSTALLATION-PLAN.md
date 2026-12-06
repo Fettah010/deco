@@ -1,9 +1,10 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** v0.6.0 direct release published; WinGet manifest validation
-  passed; clean-machine and upstream acceptance remain pending
-- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.6.0`
+- **Status:** v0.6.0 direct release published; v0.6.1 update-flow patch
+  prepared; WinGet manifest validation passed; clean-machine and upstream
+  acceptance remain pending
+- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.6.1`
 
 ## Executive recommendation
 
@@ -17,12 +18,12 @@ are proven.
 
 Keep package managers authoritative for their installations:
 `winget upgrade` for WinGet installs and `dotnet tool update` for global-tool
-installs. Direct Inno Setup installs also get a deliberately
-opt-in `deco update` path: checking is read-only, installing requires
-`--install` and confirmation, and the normal setup wizard remains cancelable.
-It performs no automatic checks and does not update source, WinGet, or NuGet
-installations. A release must include the Playwright driver files required by
-browser workflows; a lone `deco.exe` is not a complete payload.
+installs. Direct Inno Setup installs get an explicit `deco update` flow: the command
+checks for a stable update and offers to install after confirmation; `--check`
+is read-only. The normal setup wizard remains cancelable. There are no
+automatic checks and source, WinGet, and NuGet installations are not updated
+by this command. A release must include the Playwright driver files required
+by browser workflows; a lone `deco.exe` is not a complete payload.
 
 The v0.6.0 direct installer is published on GitHub Releases. Distribution is
 still incomplete: clean-machine validation remains pending, and the upstream
@@ -52,10 +53,10 @@ dependency compatibility, or measured size make it unsuitable.
   offers install-folder selection, PATH integration, and optional PowerShell
   completions.
 - **Update policy:** WinGet and NuGet users update through their package
-  managers. Direct Inno Setup users may explicitly check with `deco update`
-  and start the standard installer with `deco update --install`; the latter
-  asks before downloading, verifies the published SHA-256, and never replaces
-  the running executable. No background checks or forced updates.
+  managers. Direct Inno Setup users run `deco update` to check and confirm an
+  installer handoff; `deco update --check` remains read-only. Downloads are
+  SHA-256 verified and the setup never replaces the running executable. No
+  background checks or forced updates.
 - **Optional channel:** NuGet global tool remains secondary for .NET users and
   is not considered public until package and runtime requirements pass
   clean-user tests.
@@ -159,13 +160,13 @@ Inno Setup installation, users may also run:
 
 ```powershell
 deco update
-deco update --install
+deco update --check
 ```
 
-The first command only checks the latest stable release. The second requires
-explicit confirmation, downloads only the exact versioned installer and
-sidecar, verifies SHA-256, then opens the normal setup wizard after `deco`
-exits. It is not available for source, WinGet, or NuGet installations.
+The first command checks for a newer stable release and offers to download
+and apply it on supported Inno Setup installs after explicit confirmation.
+`--check` only reports availability. The updater is not available for source,
+WinGet, or NuGet installations.
 
 ### Optional: NuGet global tool
 
@@ -288,11 +289,10 @@ designed.
   real browser workflow, and WinGet silent install/upgrade/uninstall on clean
   Windows 10 1809+ and Windows 11 machines. The local install cycle is not a
   substitute for those clean-machine gates. The published setup is unsigned.
-- **Updater follow-up:** `deco update` and `deco update --install` are locally
-  built and covered by offline release/checksum tests. The published v0.4.0
-  setup includes the helper; a separate validation install confirmed the
-  helper and was removed cleanly. The actual update download/apply path awaits
-  a newer stable release. The original setup artifact was left unchanged.
+- **Updater follow-up:** v0.6.1 changes `deco update` to offer installation by
+  default for supported Inno Setup installs; `--check` is explicitly
+  read-only. Checksums are verified before launching the cancelable installer.
+  Clean-machine end-to-end update validation remains pending.
 
 Phases 1–4 are the minimum public distribution milestone. NuGet publication,
 custom UI installers, extra RIDs, and a background update service remain

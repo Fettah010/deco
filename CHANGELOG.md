@@ -8,6 +8,21 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-06 — direct update flow
+
+### Improved
+
+- `deco update` now offers to download and apply a verified stable installer
+  for supported Inno Setup installs. `--check` remains read-only;
+  `--install` is retained for compatibility. Users upgrading from v0.6.0
+  must use `deco update --install` once because the v0.6.0 binary is
+  check-only.
+
+### Fixed
+
+- Direct update checks no longer silently stop after reporting a newer
+  version when the user expected the install flow.
+
 ## [0.6.0] - 2026-12-06 — Windows distribution and onboarding
 
 ### Added
