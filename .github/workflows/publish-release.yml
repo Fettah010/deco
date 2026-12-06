@@ -59,7 +59,8 @@ jobs:
             throw "Run $($env:CANDIDATE_RUN_ID) is not a successful tag-push candidate for $tag."
           }
 
-          git fetch origin "refs/tags/$tag:refs/tags/$tag"
+          $tagRef = "refs/tags/$tag"
+          git fetch origin ("{0}:{0}" -f $tagRef)
           if ($LASTEXITCODE -ne 0) {
             throw "Could not fetch release tag $tag."
           }
