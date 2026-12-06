@@ -5,8 +5,9 @@
 The direct Windows x64 installer is published in the
 [v0.6.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.0).
 The WinGet package is **engineering-ready but not upstream-published**; its
-manifests are being refreshed from the exact published v0.6.0 installer and
-SHA-256 before upstream submission.
+manifests target the published v0.6.0 installer and its exact SHA-256. Upstream
+validation and acceptance are still required before users can install it from
+the default WinGet source.
 NuGet publication remains deferred. Files under `packaging/winget/` are
 submit-ready candidates only after local manifest validation and a maintainer
 performs the WinGet Community Repository submission.

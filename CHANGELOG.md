@@ -25,8 +25,8 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ### Distribution status
 
-- WinGet manifests will be refreshed with the published v0.6.0 asset digest
-  before upstream submission. NuGet publication remains deferred.
+- WinGet manifests use the published v0.6.0 installer digest; upstream
+  acceptance remains pending. NuGet publication remains deferred.
 
 ## [0.4.0] - 2026-12-05 — sandbox diagnostics and direct installer updates
 

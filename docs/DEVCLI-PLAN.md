@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer; WinGet and clean-machine closeout remain).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -135,7 +135,7 @@ Exit codes: `0` ok · `1` error · `2` usage/auth-needed (old `3`/`4` fold into 
 | **v0.3.x (follow-up)** | Full-matrix `shots test` interchange between Sandbox and VM screenshots | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
 | **v0.4.0 ✅ SHIPPED** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | v0.4.0 direct installer released; WACK report policy behavior and direct-update implementation verified |
 | **v0.5.0 🟡 IN PROGRESS** | Optional guided `init`, read-only `onboard`, workflow-scoped `doctor`, first-use and Store guides | Generic implementation and docs are in place; second-app owner, publication state, and authorized tester path are not selected, so pilot acceptance remains blocked |
-| **v0.6.0 🟡 IN PROGRESS (distribution completion)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | v0.6.0 release workflow and installer validation implemented; publish, refresh the exact WinGet digest, clean Windows x64/SDK-free proof, and upstream acceptance remain |
+| **v0.6.0 🟡 IN PROGRESS (distribution closeout)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | Direct v0.6.0 release published; release build/tests and manifest validation passed; clean Windows x64/SDK-free proof and upstream WinGet acceptance remain |
 | **v0.7–v0.9 (planned)** | Matrix hardening: 4+ locales, WPF packaged/unpackaged, CI templates, support story | — |
 | **v1.0 (planned)** | Stability contract: frozen command surface + manifest schema + deprecation policy + docs + support | External user installs→inits→captures→submits→certifies with zero maintainer contact |
 
@@ -307,11 +307,11 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
 * `sandbox diagnose` is compiled and unit-tested; a new live Sandbox diagnose
   run was not performed for this verification.
 
-### v0.6.0 — direct installer and updater (initial release)
+### v0.6.0 — Windows distribution release and closeout
 
 * `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
-  `dotnet test DevCli.slnx -c Release` → **401/401 passed** (42 Core,
-  283 Commands, 76 Infrastructure).
+  `dotnet test DevCli.slnx -c Release` → **412/412 passed** (42 Core,
+  294 Commands, 76 Infrastructure).
 * Added `deco update` (check-only default) and explicit `--install`; an
   interactive confirmation is required unless `--yes` is given, and the
   ordinary Inno Setup wizard remains cancelable. There are no background
@@ -319,13 +319,15 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
 * Offline tests cover stable version comparison, exact release assets,
   missing/prerelease/invalid assets, checksum verification and cleanup,
   plus preservation of an existing destination file.
-* The v0.4.0 GitHub release includes the self-contained setup and its SHA-256
-  sidecar. A temporary install confirmed the bundled helper and
-  `deco update --help`; uninstall removed its registration and files. The
-  earlier installer artifact remains unchanged.
-* Actual update download/application awaits a newer stable release, and
-  clean-machine verification remains pending. The checksum provides
-  integrity checking, not publisher authentication.
+* Published `v0.6.0` from the exact tagged commit with the self-contained
+  setup and matching SHA-256 sidecar. Local installer build and staged
+  artifact validation passed; `winget validate` passes for the v0.6.0
+  manifests.
+* The GitHub Actions release workflow is present, but this session's connected
+  account lacked repository-admin rights to dispatch it; the tagged build was
+  published manually. Clean-machine install/update proof and upstream WinGet
+  acceptance remain pending. The checksum provides integrity checking, not
+  publisher authentication.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
