@@ -68,8 +68,9 @@ publisher.
 
 Requirements:
 
-- Windows 11 x64, or a Windows 10 Enterprise/LTSC release currently supported
-  for .NET 10. See Microsoft's [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
+- Windows 11 x64, version 24H2 (build 26100) or later, limited to releases
+  currently supported for .NET 10. See Microsoft's
+  [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
 - .NET 10 SDK to publish the CLI and .NET 10 runtime to run the
   framework-dependent executable.
 - A successful solution build, including the Playwright driver files.

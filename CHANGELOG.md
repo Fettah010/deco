@@ -16,6 +16,8 @@ All notable changes to `deco` (DevEcosystem Commander).
   its unobserved background writer and explicitly checking done over failed.
 - Preserved existing user PATH delimiters across installer setup and
   uninstall instead of normalizing the user's PATH value.
+- Set the Windows x64 distribution floor to Windows 11 24H2 (build 26100),
+  matching the verified .NET 10 support scope.
 - Split Windows release candidate staging from public promotion. Promotion
   verifies the successful tag build and publishes the exact validated
   candidate artifact without rebuilding it.

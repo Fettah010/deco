@@ -15,9 +15,9 @@ Microsoft remains responsible for certification and publication.
 | Windows x64 | .NET 10 included | `0.7.0` | [`v0.6.1`](https://github.com/Fettah010/deco/releases/tag/v0.6.1) |
 
 > **Release status:** the v0.7.0 candidate passed install, first-use, and
-> uninstall smoke checks in a Windows 11 Pro Sandbox (build 26300). The
-> v0.6.1 installer remains the latest published download while the remaining
-> platform, updater, and WinGet checks are completed.
+> uninstall smoke checks in a Windows 11 Pro Sandbox (build 26300). Its
+> installer floor is now narrowed to Windows 11 24H2 (build 26100), so a
+> refreshed candidate is required before publication. v0.6.1 remains latest.
 
 ## What you can do
 
@@ -34,9 +34,9 @@ Run `deco <command> --help` for the complete options and examples.
 
 ## Requirements
 
-- Windows 11 x64, or a Windows 10 Enterprise/LTSC release currently supported
-  for .NET 10. See Microsoft's [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows);
-  Windows 10 support is limited to Enterprise and LTSC editions.
+- Windows 11 x64, version 24H2 (build 26100) or later, limited to releases
+  currently supported for .NET 10. See Microsoft's
+  [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
 - The direct Windows x64 installer is self-contained and does not require
   .NET. The .NET 10 SDK and runtime are needed only to install from source or
   develop `deco`.

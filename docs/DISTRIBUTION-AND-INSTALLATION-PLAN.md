@@ -1,10 +1,10 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** corrected v0.7.0 candidate passed install, first-use, and
-  uninstall smoke checks in Windows 11 Pro Sandbox build 26300. The
-  Windows 10 Enterprise/LTSC and local WinGet gates remain pending;
-  v0.6.1 is still the latest direct release.
+- **Status:** the prior v0.7.0 candidate passed install, first-use, and
+  uninstall smoke checks in Windows 11 Pro Sandbox build 26300. The owner
+  narrowed the distribution floor to Windows 11 24H2/build 26100; a refreshed
+  candidate and oldest-version check are required. v0.6.1 remains latest.
 - **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.7.0`
 
 ## Executive recommendation
@@ -27,12 +27,14 @@ by this command. A release must include the Playwright driver files required
 by browser workflows; a lone `deco.exe` is not a complete payload.
 
 The v0.6.1 direct installer is the latest published release while v0.7.0 is
-under verification. The exact corrected candidate passed install, first-use,
+under verification. The prior candidate passed install, first-use,
 PATH-preservation, and uninstall checks on Windows 11 Pro build 26300. The
-oldest supported Windows 10 Enterprise/LTSC test and local WinGet package
-operations remain pending. The upstream WinGet submission is authorized but
-has not been submitted; WinGet is not publicly available until its manifest
-is accepted and discoverable in the default source.
+owner narrowed v0.7.0 support to Windows 11 24H2/build 26100 or later; the
+installer floor is updated, but the prior candidate must be rebuilt and the
+oldest version tested. Refresh the v0.7.0 WinGet manifests from the final
+asset before local package operations. The upstream WinGet submission is
+authorized but has not been submitted; WinGet is not publicly available
+until its manifest is accepted and discoverable in the default source.
 
 ## 0. Distribution contract
 
@@ -42,11 +44,11 @@ dependency compatibility, or measured size make it unsuitable.
 
 - **Product identity:** package ID `DevEcosystem.Deco`, command `deco`,
   canonical repository `Fettah010/deco`.
-- **Platform:** Windows desktop x64 only. Windows 10 support is limited to
-  the Enterprise/LTSC releases currently listed for .NET 10 by Microsoft;
-  supported releases must be rechecked against the [current support
+- **Platform:** Windows 11 desktop x64, version 24H2 (build 26100) or later,
+  limited to releases currently listed for .NET 10 by Microsoft; supported
+  releases must be rechecked against the [current support
   matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
-  Other architectures remain unsupported until separately validated.
+  Windows 10 and other architectures are outside the v0.7.0 support contract.
 - **Install scope:** current user, no elevation for installation or basic CLI
   use. Hyper-V, Sandbox, and other feature-specific elevation stays separate.
 - **Primary channel:** stable WinGet Community Repository package, updated by
@@ -108,7 +110,7 @@ dependency compatibility, or measured size make it unsuitable.
 | CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.6.1 was released from the exact pushed tag; the corrected v0.7.0 candidate run passed and public promotion remains gated. |
 | Docs | README and `packaging/README.md` document the direct v0.6.1 installer; WinGet and NuGet remain unpublished. | Candidate install/first-use/uninstall passes on Windows 11 Pro; the oldest claimed OS, direct update, and WinGet package operations remain pending. |
 | Browser payload | The installer explicitly copies `src/DevCli/bin/Release/net10.0/.playwright`. Portal flows also rely on the installed Edge channel. | Release packaging must preserve the driver directory next to `deco.exe`; a ZIP containing only the EXE will break portal flows. |
-| Platform floor | Inno Setup and the WinGet manifest set a minimum Windows build of 17763. | This build floor does not imply support for every Windows 10 edition; docs must track Microsoft's .NET 10 support matrix and clean-machine results. |
+| Platform floor | The Inno Setup minimum is updated to Windows build 26100. | This maps to Windows 11 24H2; the v0.7.0 WinGet manifest must be refreshed from the final asset, and the oldest claimed version still needs a clean-machine test. |
 
 The distribution identifier to standardize is **`DevEcosystem.Deco`**. The
 canonical repository and release host are `Fettah010/deco`; do not copy the
@@ -340,9 +342,10 @@ checksum assets.
    prerequisite but increases downloads and requires servicing releases.
    Record actual size before deciding whether to publish a framework-dependent
    alternative.
-3. **WinGet availability:** WinGet is supported on Windows 10 1809 and later,
-   but App Installer may be absent or unavailable on managed machines. Keep
-   the direct release fallback.
+3. **WinGet availability:** WinGet itself supports Windows 10 1809 and later,
+   but the v0.7.0 package is restricted to Windows 11 24H2/build 26100 or
+   later; App Installer may still be absent or unavailable on managed
+   machines. Keep the direct release fallback.
 4. **Trust warnings:** an unsigned EXE may still trigger SmartScreen warnings.
    A repository checksum is not an Authenticode signature; be transparent
    until publisher signing is established.

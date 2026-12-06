@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 | Name + command | **`deco`** (binary `deco.exe`, `dotnet tool` `DevEcosystem.Cli`) | Unique (no clash with `dotnet`/`gh`/`az`/`winget`/`dev`), easy (4 letters, one syllable), memorable. `dev` was rejected as too generic and collision-prone. |
 | 2 | Repo home | **New repo `DevEcosystem/DevCli/`** (own versioning, own CI) | DevDesk consumes it as CLI/library, never embeds it. Template ships only a thin shim. |
-| 3 | Minimum OS | **Windows x64 releases supported by .NET 10**; Windows 10 support is limited to Enterprise/LTSC editions per Microsoft's current support matrix | The installer build floor is not a claim that every Windows edition is supported; verify the oldest claimed OS before publication. |
+| 3 | Minimum OS | **Windows 11 x64, version 24H2 (build 26100) or later**, limited to releases currently supported by .NET 10 | v0.7.0 no longer claims Windows 10 support; verify the new floor before publication. |
 | 4 | Browser runtime | **One runtime: .NET only. CloakBrowser preferred, raw Playwright fallback. Always hidden/windowless.** | CloakBrowser NuGet (`CloakBrowser`, built on `Microsoft.Playwright`) ships a source-patched stealth Chromium (auto-download ~200MB, `Headless = true` default, `Humanize` layer). `IPortalDriver` tries CloakBrowser first, falls back to stock Playwright only if unavailable. `--headed` exists purely as a debug escape hatch; default is headless, no window, no focus steal. Node/`submit.mjs` is retired in Phase 3 — no second runtime. |
 | 5 | Version source of truth | **Quad-sync kept: `<Version>` + `<AssemblyVersion>` + `<FileVersion>` + `<InformationalVersion>` rewritten atomically by `deco version bump`** | Fixes the known “3 fields out of sync” gotcha; beta carries `-beta` suffix in `InformationalVersion` only. |
 
@@ -365,17 +365,21 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   is 90,396,901 bytes with SHA-256
   `b290de75da00422ea7d2b79b558a86a527ce5c8c72b5fac8f2212bdcde750f3f`;
   the distribution validator passed against the downloaded artifact.
-* The exact candidate passed an offline Windows 11 Pro Sandbox (build 26300)
-  install/uninstall smoke test. Version, help, onboarding, and basic doctor
-  passed without `dotnet`; install preserved the pre-existing trailing PATH
-  separator, uninstall restored the exact PATH, and project data outside the
-  install directory survived.
+* The candidate at the prior Windows 10-compatible installer floor passed an
+  offline Windows 11 Pro Sandbox (build 26300) install/uninstall smoke test.
+  Version, help, onboarding, and basic doctor passed without `dotnet`; install
+  preserved the pre-existing trailing PATH separator, uninstall restored the
+  exact PATH, and project data outside the install directory survived.
 * Fixed the PATH normalization defect and added seven focused PowerShell
   regression cases. All seven passed locally and in the Sandbox; the
   `ConfigureOnly` install/uninstall integration check also passed.
+* The owner then narrowed v0.7.0 support to Windows 11 24H2/build 26100 or
+  later. The installer floor is updated; the prior candidate predates this
+  change and must be rebuilt. Refresh the v0.7.0 WinGet manifests from the
+  resulting asset URL and digest before local package testing.
 * `winget validate --manifest packaging\winget` passed for the existing
   v0.6.1 manifests; Chocolatey feed listing confirms pinned Inno Setup 6.7.1.
-* The Windows 10 Enterprise/LTSC oldest-supported-OS check and local WinGet
+* The Windows 11 24H2 oldest-supported-OS check and local WinGet
   install/upgrade/uninstall remain pending. The v0.6.1-to-v0.7.0 updater
   verification is intentionally a post-publication gate. The v0.7.0 public
   release has not been published; upstream WinGet submission is authorized
