@@ -33,9 +33,10 @@ checks on Windows 11 Enterprise 24H2/build 26100, the declared minimum. The
 v0.7.0 WinGet manifests match the published asset; local validation and
 install/upgrade passed, and the v0.6.1-to-v0.7.0 updater check passed. The
 pre-submission package-ID lookup returned no match, so ID correlation and
-ID-based uninstall remain unverified. The upstream WinGet submission is
-authorized but has not been submitted; WinGet is not publicly available until
-its manifest is accepted and discoverable in the default source.
+ID-based uninstall remain unverified. Draft upstream PR
+[microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759)
+is awaiting review and acceptance; WinGet is not publicly available until its
+manifest is accepted and discoverable in the default source.
 
 ## 0. Distribution contract
 
@@ -106,7 +107,7 @@ dependency compatibility, or measured size make it unsuitable.
 |---|---|---|
 | Application | `net10.0`, `AssemblyName=deco`, version `0.7.0`; Windows workflows and Playwright integrations. | Windows x64 only; the OS support statement follows Microsoft's current .NET 10 matrix. |
 | Local installer | `packaging/install.ps1` publishes from the repository, checks the .NET 10 runtime, then copies the executable and `.playwright` driver tree into `%LOCALAPPDATA%\Programs\deco`. | It is a maintainer/source-checkout installer, not yet a consumer installer; publishing also requires an SDK, which the current preflight does not state. |
-| WinGet | The three manifests under `packaging/winget/` target v0.7.0 and match the published installer URL and SHA-256. | Validation, local install, and upgrade pass; package-ID correlation, ID-based uninstall, and upstream acceptance remain pending. |
+| WinGet | The three manifests under `packaging/winget/` target v0.7.0 and match the published installer URL and SHA-256. | Validation, local install, and upgrade pass; draft upstream PR #498759 is open; package-ID correlation, ID-based uninstall, and acceptance remain pending. |
 | NuGet tool | `PackAsTool=true`, `ToolCommandName=deco`, and package ID `DevEcosystem.Deco` are set. | Packaging support exists, but public publication and clean-machine install/update tests are not evidenced. |
 | CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.7.0 was published from the exact successful tag-push candidate run. |
 | Docs | README and `packaging/README.md` document the direct v0.7.0 installer; WinGet and NuGet remain unpublished. | Install/first-use/uninstall and direct update pass on the declared Windows 11 minimum; WinGet validation/install/upgrade pass, while ID correlation and upstream acceptance remain pending. |

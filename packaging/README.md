@@ -6,12 +6,13 @@ The Windows 11 x64 installer is published in the
 [v0.7.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.7.0).
 The WinGet package is **validated locally but not upstream-published**; its
 manifests target v0.7.0 and match the release SHA-256. Sandbox validation,
-install, and upgrade passed. The pre-submission package-ID lookup returned no
-match, so ID correlation and ID-based uninstall remain unverified until the
-manifest is available in a WinGet source.
+install, and upgrade passed. Draft upstream PR
+[microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759)
+is awaiting review. The pre-submission package-ID lookup returned no match,
+so ID correlation and ID-based uninstall remain unverified.
 NuGet publication remains deferred. Files under `packaging/winget/` are
-submit-ready candidates only after local manifest validation and a maintainer
-performs the WinGet Community Repository submission.
+the submitted manifest set; public availability still depends on upstream
+acceptance and discovery in the default source.
 
 The current PowerShell installer is for maintainers installing from a source
 checkout. It builds `deco.exe` locally, so it is not the eventual

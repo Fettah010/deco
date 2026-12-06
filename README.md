@@ -72,10 +72,11 @@ if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
 The v0.7.0 WinGet manifests passed local validation and Sandbox install/upgrade
-checks, but the upstream contribution and acceptance are pending. The
-pre-submission `winget list --id` check returned no match, so ID-based
-correlation and uninstall remain unverified. Do not claim the package is
-available until
+checks. A draft upstream submission is open as
+[microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759);
+review and acceptance are pending. The pre-submission `winget list --id` check
+returned no match, so ID-based correlation and uninstall remain unverified.
+Do not claim the package is available until
 `winget search DevEcosystem.Deco` succeeds against the default source.
 
 For direct Inno Setup installs, `deco update` checks for a newer stable
