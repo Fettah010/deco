@@ -8,6 +8,23 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-06 — distribution reliability and first-use proof
+
+### Improved
+
+- Made the Sandbox done-sentinel precedence test deterministic by removing
+  its unobserved background writer and explicitly checking done over failed.
+- Split Windows release candidate staging from public promotion. Promotion
+  verifies the successful tag build and publishes the exact validated
+  candidate artifact without rebuilding it.
+
+### Distribution status
+
+- Direct GitHub Release publication remains gated on clean-machine install,
+  update, and uninstall verification.
+- WinGet manifests are not advertised as publicly available until their
+  upstream submission is accepted and default-source discovery is verified.
+
 ## [0.6.1] - 2026-12-06 — direct update flow
 
 ### Improved

@@ -28,11 +28,20 @@ public sealed class SandboxRunnerTests : IDisposable
     [Fact]
     public async Task WaitSentinel_DoneWins()
     {
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(500);
-            await File.WriteAllTextAsync(Path.Combine(_out, "done"), "manifest.json");
-        });
+        await File.WriteAllTextAsync(Path.Combine(_out, "done"), "manifest.json");
+
+        SandboxRunner.WaitResult r = await SandboxRunner.WaitSentinelAsync(
+            _out, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100));
+
+        Assert.True(r.Done);
+        Assert.Equal("manifest.json", r.Note);
+    }
+
+    [Fact]
+    public async Task WaitSentinel_DoneWinsWhenFailureSentinelAlsoExists()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_out, "failed"), "late failure");
+        await File.WriteAllTextAsync(Path.Combine(_out, "done"), "manifest.json");
 
         SandboxRunner.WaitResult r = await SandboxRunner.WaitSentinelAsync(
             _out, TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(100));

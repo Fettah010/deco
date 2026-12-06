@@ -1,9 +1,9 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** v0.6.1 direct release published; WinGet manifest validation
-  passed; clean-machine and upstream acceptance remain pending
-- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.6.1`
+- **Status:** v0.7.0 implementation in progress; v0.6.1 direct release
+  published; clean-machine and upstream WinGet acceptance remain pending
+- **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.7.0`
 
 ## Executive recommendation
 
@@ -24,10 +24,11 @@ automatic checks and source, WinGet, and NuGet installations are not updated
 by this command. A release must include the Playwright driver files required
 by browser workflows; a lone `deco.exe` is not a complete payload.
 
-The v0.6.1 direct installer is published on GitHub Releases. Distribution is
-still incomplete: clean-machine validation remains pending, and the upstream
-WinGet submission has not been accepted. WinGet is not publicly available
-until its manifest is accepted and discoverable in the default source.
+The v0.6.1 direct installer is the latest published release while v0.7.0 is
+under verification. Clean-machine validation remains pending, and the
+upstream WinGet submission has not been accepted. WinGet is not publicly
+available until its manifest is accepted and discoverable in the default
+source.
 
 ## 0. Distribution contract
 
@@ -37,9 +38,11 @@ dependency compatibility, or measured size make it unsuitable.
 
 - **Product identity:** package ID `DevEcosystem.Deco`, command `deco`,
   canonical repository `Fettah010/deco`.
-- **Platform:** Windows desktop x64 first, retaining the currently documented
-  Windows 10 version 1809 floor only after a clean-machine test. Other
-  architectures remain unsupported until separately validated.
+- **Platform:** Windows desktop x64 only. Windows 10 support is limited to
+  the Enterprise/LTSC releases currently listed for .NET 10 by Microsoft;
+  supported releases must be rechecked against the [current support
+  matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
+  Other architectures remain unsupported until separately validated.
 - **Install scope:** current user, no elevation for installation or basic CLI
   use. Hyper-V, Sandbox, and other feature-specific elevation stays separate.
 - **Primary channel:** stable WinGet Community Repository package, updated by
@@ -94,14 +97,14 @@ dependency compatibility, or measured size make it unsuitable.
 
 | Area | Current state | Consequence |
 |---|---|---|
-| Application | `net10.0`, `AssemblyName=deco`, version `0.6.1`; Windows workflows and Playwright integrations. | Start with Windows x64; verify any additional RID independently. |
+| Application | `net10.0`, `AssemblyName=deco`, version `0.7.0`; Windows workflows and Playwright integrations. | Windows x64 only; the OS support statement follows Microsoft's current .NET 10 matrix. |
 | Local installer | `packaging/install.ps1` publishes from the repository, checks the .NET 10 runtime, then copies the executable and `.playwright` driver tree into `%LOCALAPPDATA%\Programs\deco`. | It is a maintainer/source-checkout installer, not yet a consumer installer; publishing also requires an SDK, which the current preflight does not state. |
 | WinGet | The three manifests under `packaging/winget/` target v0.6.1 and match the published installer URL and SHA-256. | Manifest validation passes; upstream validation and Community Repository acceptance remain external gates. |
 | NuGet tool | `PackAsTool=true`, `ToolCommandName=deco`, and package ID `DevEcosystem.Deco` are set. | Packaging support exists, but public publication and clean-machine install/update tests are not evidenced. |
-| CI/release | A least-privilege Windows workflow builds, tests, stages, validates, and publishes explicitly tagged stable releases. | v0.6.1 was released from the exact pushed tag; clean-machine update verification remains pending. |
+| CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.6.1 was released from the exact pushed tag; the v0.7.0 candidate/promotion workflow requires a successful tag-run check. |
 | Docs | README and `packaging/README.md` document the direct v0.6.1 installer; WinGet and NuGet remain unpublished. | Clean-machine validation and update application against a later release remain pending. |
 | Browser payload | The installer explicitly copies `src/DevCli/bin/Release/net10.0/.playwright`. Portal flows also rely on the installed Edge channel. | Release packaging must preserve the driver directory next to `deco.exe`; a ZIP containing only the EXE will break portal flows. |
-| Platform floor | README and WinGet manifest target Windows 10 version 1809 or later. | Keep that floor only if the published .NET 10 and browser dependencies pass on it; test both the oldest supported Windows and current Windows 11. |
+| Platform floor | Inno Setup and the WinGet manifest set a minimum Windows build of 17763. | This build floor does not imply support for every Windows 10 edition; docs must track Microsoft's .NET 10 support matrix and clean-machine results. |
 
 The distribution identifier to standardize is **`DevEcosystem.Deco`**. The
 canonical repository and release host are `Fettah010/deco`; do not copy the
@@ -254,7 +257,7 @@ designed.
 | Phase | Work | Exit criteria |
 |---|---|---|
 | **0. Distribution contract** | Record the package identity, canonical repository, initial OS/RID/install scope, channel roles, update model, and self-contained x64 candidate. Reconcile the README, roadmap, and packaging guide. | **Complete:** defaults and current-vs-public install status are documented; Inno Setup is selected for the direct installer and WinGet payload. |
-| **1. Package proof of concept** | Publish `win-x64` self-contained output; include `.playwright`; build and measure the Inno Setup EXE; verify wizard tasks and silent install/uninstall in a disposable Windows VM. Compare framework-dependent runtime prerequisite only if needed. | On clean Windows 10 1809+ and Windows 11 machines, basic commands work without an SDK/runtime; browser driver resolves; install/uninstall leaves user data intact. |
+| **1. Package proof of concept** | Publish `win-x64` self-contained output; include `.playwright`; build and measure the Inno Setup EXE; verify wizard tasks and silent install/uninstall in a disposable Windows VM. Compare framework-dependent runtime prerequisite only if needed. | On clean Windows editions currently supported by .NET 10, basic commands work without an SDK/runtime; browser driver resolves; install/uninstall leaves user data intact. |
 | **2. Release automation** | Add a Windows GitHub Actions workflow for build, tests, artifact staging, smoke checks, checksums, release notes, and GitHub Release upload. Pin actions and grant only required permissions. | A test tag yields the same installer and payload; package version equals the tag; smoke checks operate on the setup executable. |
 | **3. WinGet publication** | Replace stale `0.1.0` manifests, use the Inno installer type and silent switches, correct repository URLs, validate with `winget validate`, and submit the package to the community repository. | `winget search DevEcosystem.Deco` finds the accepted package; clean-machine install, upgrade, version selection, and uninstall pass without elevation. |
 | **4. Direct-download release UX** | Publish the setup executable and checksum; document upgrade, uninstall, offline, and troubleshooting behavior. Preserve the source installer for maintainers. | **Initial v0.4.0 installer published.** Clean-machine install, upgrade, uninstall, and recovery validation remain. |
@@ -286,8 +289,9 @@ designed.
   warm launches was 102 ms; these are smoke timings, not a benchmark.
 - **Still required before Phase 1 is complete:** test the interactive wizard,
   real browser workflow, and WinGet silent install/upgrade/uninstall on clean
-  Windows 10 1809+ and Windows 11 machines. The local install cycle is not a
-  substitute for those clean-machine gates. The published setup is unsigned.
+  Windows editions currently supported by .NET 10. The local install cycle is
+  not a substitute for those clean-machine gates. The published setup is
+  unsigned.
 - **Updater follow-up:** v0.6.1 changes `deco update` to offer installation by
   default for supported Inno Setup installs; `--check` is explicitly
   read-only. Checksums are verified before launching the cancelable installer.

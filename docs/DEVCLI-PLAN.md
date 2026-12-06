@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer; WinGet and clean-machine closeout remain); **v0.6.1 PATCH** (default update install flow).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer); **v0.6.1 RELEASED** (default update install flow); **v0.7.0 IN PROGRESS** (distribution reliability and first-use proof; clean-machine release gates remain; see [plan](V0.7.0-PLAN.md)).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 1 | Name + command | **`deco`** (binary `deco.exe`, `dotnet tool` `DevEcosystem.Cli`) | Unique (no clash with `dotnet`/`gh`/`az`/`winget`/`dev`), easy (4 letters, one syllable), memorable. `dev` was rejected as too generic and collision-prone. |
 | 2 | Repo home | **New repo `DevEcosystem/DevCli/`** (own versioning, own CI) | DevDesk consumes it as CLI/library, never embeds it. Template ships only a thin shim. |
-| 3 | Minimum OS | **Windows 10 1809+** (matches `TargetPlatformMinVersion 10.0.17763.0`) | MSIX/WACK/Hyper-V are Windows-only; `--validate`/`--dry-run` still run anywhere. |
+| 3 | Minimum OS | **Windows x64 releases supported by .NET 10**; Windows 10 support is limited to Enterprise/LTSC editions per Microsoft's current support matrix | The installer build floor is not a claim that every Windows edition is supported; verify the oldest claimed OS before publication. |
 | 4 | Browser runtime | **One runtime: .NET only. CloakBrowser preferred, raw Playwright fallback. Always hidden/windowless.** | CloakBrowser NuGet (`CloakBrowser`, built on `Microsoft.Playwright`) ships a source-patched stealth Chromium (auto-download ~200MB, `Headless = true` default, `Humanize` layer). `IPortalDriver` tries CloakBrowser first, falls back to stock Playwright only if unavailable. `--headed` exists purely as a debug escape hatch; default is headless, no window, no focus steal. Node/`submit.mjs` is retired in Phase 3 — no second runtime. |
 | 5 | Version source of truth | **Quad-sync kept: `<Version>` + `<AssemblyVersion>` + `<FileVersion>` + `<InformationalVersion>` rewritten atomically by `deco version bump`** | Fixes the known “3 fields out of sync” gotcha; beta carries `-beta` suffix in `InformationalVersion` only. |
 
@@ -135,8 +135,9 @@ Exit codes: `0` ok · `1` error · `2` usage/auth-needed (old `3`/`4` fold into 
 | **v0.3.x (follow-up)** | Full-matrix `shots test` interchange between Sandbox and VM screenshots | 8-shot matrix from Sandbox passes approval gates interchangeably with VM shots |
 | **v0.4.0 ✅ SHIPPED** | Sandbox silent-boot retry and durable run status; `sandbox diagnose` (environment, resolution, windows, optional app/tree); WACK required/optional test reporting and explicit gate policies | v0.4.0 direct installer released; WACK report policy behavior and direct-update implementation verified |
 | **v0.5.0 🟡 IN PROGRESS** | Optional guided `init`, read-only `onboard`, workflow-scoped `doctor`, first-use and Store guides | Generic implementation and docs are in place; second-app owner, publication state, and authorized tester path are not selected, so pilot acceptance remains blocked |
-| **v0.6.0 🟡 IN PROGRESS (distribution closeout)** | Stable WinGet package backed by versioned, self-contained Inno Setup releases; per-user install/update/uninstall; SHA-256-verified direct downloads; explicit CLI update path for Inno installs; optional NuGet tool after validation | Direct v0.6.0 release published; release build/tests and manifest validation passed; clean Windows x64/SDK-free proof and upstream WinGet acceptance remain |
-| **v0.7–v0.9 (planned)** | Matrix hardening: 4+ locales, WPF packaged/unpackaged, CI templates, support story | — |
+| **v0.6.0 / v0.6.1 ✅ RELEASED** | Stable Windows x64 direct installer; checksum-verified updater for recognized Inno Setup installs; repository-side WinGet manifests | v0.6.1 release workflow passed on rerun and manifests validate; clean-machine install/update proof and upstream WinGet acceptance remain open |
+| **v0.7.0 🟡 IN PROGRESS** | Distribution reliability and first-use proof for the existing Windows x64 installer, updater, `onboard` and `doctor` flows | Deterministic sentinel precedence test and staged-candidate/manual-promotion workflow implemented; build and tests pass; clean-machine install/update/uninstall and upstream WinGet acceptance remain pending |
+| **v0.7–v0.9 (later planning)** | Previously listed matrix-hardening themes remain unassigned to a release | Not part of the v0.7.0 scope |
 | **v1.0 (planned)** | Stability contract: frozen command surface + manifest schema + deprecation policy + docs + support | External user installs→inits→captures→submits→certifies with zero maintainer contact |
 
 Shim pattern (Phase 1+): old `Scripts/build-msix.ps1` becomes 5 frozen lines delegating to `deco build msix`.
@@ -342,6 +343,26 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   build, tests, staged-artifact validation, and release publication. The
   WinGet manifests now match the published installer digest.
 * A clean-machine update handoff remains pending.
+
+### v0.7.0 — distribution reliability and first-use proof (in progress)
+
+* Bumped synchronized source versions to `0.7.0`.
+* Replaced the unobserved background writer in `WaitSentinel_DoneWins` with
+  an immediate deterministic conflict case that verifies the done sentinel
+  takes precedence over a failure sentinel.
+* Split release candidate staging from explicit publication. Candidate
+  artifacts are built only from stable pushed tags; the publish workflow
+  verifies the tag-run identity and promotes its downloaded artifact without
+  rebuilding.
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
+  `dotnet test DevCli.slnx -c Release` → **417/417 passed** (42 Core,
+  298 Commands, 77 Infrastructure).
+* The deterministic done-over-failed sentinel case passed 10 consecutive
+  focused runs.
+* `winget validate --manifest packaging\winget` passed for the existing
+  v0.6.1 manifests; Chocolatey feed listing confirms pinned Inno Setup 6.7.1.
+* Clean-machine install, update, uninstall, oldest-OS verification, exact
+  candidate pipeline run, and upstream WinGet acceptance remain pending.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 

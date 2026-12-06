@@ -1,17 +1,21 @@
-# deco
+# `deco` — DevEcosystem Commander
 
-### DevEcosystem Commander
+> **Build, validate, and stage Windows desktop app releases from one CLI.**
 
-**Build, validate, and stage Windows desktop app releases from one CLI.**
+[![Latest release](https://img.shields.io/github/v/release/Fettah010/deco?sort=semver)](https://github.com/Fettah010/deco/releases/latest)
+[![License](https://img.shields.io/github/license/Fettah010/deco)](LICENSE)
 
 `deco` brings build and packaging tools, virtual-machine and Windows Sandbox
 screenshots, Microsoft Store workflows, WACK validation, and release evidence
 under one consistent command line. It can prepare and submit a Store release;
 Microsoft remains responsible for certification and publication.
 
-| Platform | Runtime | Current source version | License |
+| Supported distribution | Self-contained runtime | Source version | Latest published installer |
 |---|---|---|---|
-| Windows 10 1809+ | .NET 10 | `0.6.1` | MIT |
+| Windows x64 | .NET 10 included | `0.7.0` | [`v0.6.1`](https://github.com/Fettah010/deco/releases/tag/v0.6.1) |
+
+> **Release status:** v0.7.0 is being verified. The v0.6.1 installer remains
+> the latest published download until the clean-machine release gates pass.
 
 ## What you can do
 
@@ -28,7 +32,9 @@ Run `deco <command> --help` for the complete options and examples.
 
 ## Requirements
 
-- Windows 10 version 1809 or later.
+- Windows 11 x64, or a Windows 10 Enterprise/LTSC release currently supported
+  for .NET 10. See Microsoft's [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows);
+  Windows 10 support is limited to Enterprise and LTSC editions.
 - The direct Windows x64 installer is self-contained and does not require
   .NET. The .NET 10 SDK and runtime are needed only to install from source or
   develop `deco`.
@@ -47,7 +53,9 @@ that task. `--full` is an explicit live portal-login check and requires
 
 ## Install from GitHub Releases
 
-Download and run [`deco-0.6.1-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/tag/v0.6.1).
+Download the latest published setup from
+[GitHub Releases](https://github.com/Fettah010/deco/releases/latest).
+Currently that is [`deco-0.6.1-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/download/v0.6.1/deco-0.6.1-win-x64-setup.exe).
 The per-user wizard lets you choose an install folder, add `deco` to your
 current-user PATH, and optionally enable PowerShell completions. No .NET
 runtime or elevation is required for basic CLI use.

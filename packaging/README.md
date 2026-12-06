@@ -2,12 +2,13 @@
 
 ## Distribution status
 
-The direct Windows x64 installer is published in the
-[v0.6.1 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.1).
+The direct Windows x64 installer is currently published in the
+[v0.6.1 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.6.1);
+v0.7.0 is under verification.
 The WinGet package is **engineering-ready but not upstream-published**; its
-manifests will target the published v0.6.1 installer and its exact SHA-256. Upstream
-validation and acceptance are still required before users can install it from
-the default WinGet source.
+manifests currently target v0.6.1 and its exact SHA-256. Upstream validation
+and acceptance are still required before users can install it from the
+default WinGet source.
 NuGet publication remains deferred. Files under `packaging/winget/` are
 submit-ready candidates only after local manifest validation and a maintainer
 performs the WinGet Community Repository submission.
@@ -67,7 +68,8 @@ publisher.
 
 Requirements:
 
-- Windows 10 version 1809 or later.
+- Windows 11 x64, or a Windows 10 Enterprise/LTSC release currently supported
+  for .NET 10. See Microsoft's [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
 - .NET 10 SDK to publish the CLI and .NET 10 runtime to run the
   framework-dependent executable.
 - A successful solution build, including the Playwright driver files.

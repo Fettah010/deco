@@ -17,6 +17,10 @@ deco --version
 deco --help
 ```
 
+The supported OS list follows Microsoft's current [.NET 10 Windows support
+matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows);
+Windows 10 support is limited to Enterprise and LTSC editions.
+
 Maintainers installing from a source checkout need the .NET 10 SDK:
 
 ```powershell

@@ -1,0 +1,109 @@
+name: Publish Windows release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable tag for the validated candidate
+        required: true
+        type: string
+      candidate_run_id:
+        description: Successful Windows release candidate workflow run ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+
+    steps:
+      - name: Checkout default branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release tag and candidate run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw "Only stable semantic-version tags can be published: $tag"
+          }
+          if ($env:CANDIDATE_RUN_ID -notmatch '^\d+$') {
+            throw "Candidate run ID must be a positive numeric workflow run ID."
+          }
+
+          $runJson = gh run view $env:CANDIDATE_RUN_ID `
+            --repo $env:GITHUB_REPOSITORY `
+            --json workflowName,headBranch,headSha,event,status,conclusion
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not read candidate workflow run $($env:CANDIDATE_RUN_ID)."
+          }
+          $run = $runJson | ConvertFrom-Json
+          if ($run.workflowName -ne 'Windows release candidate' -or
+              $run.event -ne 'push' -or
+              $run.headBranch -ne $tag -or
+              $run.status -ne 'completed' -or
+              $run.conclusion -ne 'success') {
+            throw "Run $($env:CANDIDATE_RUN_ID) is not a successful tag-push candidate for $tag."
+          }
+
+          git fetch origin "refs/tags/$tag:refs/tags/$tag"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not fetch release tag $tag."
+          }
+          $tagSha = (git rev-parse "refs/tags/$tag^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or $run.headSha -ne $tagSha) {
+            throw "Candidate run source does not match the current $tag tag."
+          }
+          git checkout --detach $tag
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not check out release tag $tag."
+          }
+
+      - name: Download exact candidate artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ inputs.tag }}
+          path: artifacts
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Validate candidate artifact
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          .\packaging\validate-distribution.ps1 `
+            -ReleaseTag $env:RELEASE_TAG `
+            -InstallerDirectory artifacts
+
+      - name: Publish validated artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $version = $tag.TrimStart('v')
+          $installer = Join-Path 'artifacts' "deco-$version-win-x64-setup.exe"
+          $checksum = "$installer.sha256"
+          gh release create $tag $installer $checksum `
+            --repo $env:GITHUB_REPOSITORY `
+            --verify-tag `
+            --title "deco $tag" `
+            --generate-notes
+          if ($LASTEXITCODE -ne 0) {
+            throw "GitHub Release publication failed for $tag."
+          }
