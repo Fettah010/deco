@@ -12,11 +12,10 @@ Microsoft remains responsible for certification and publication.
 
 | Supported distribution | Self-contained runtime | Source version | Latest published installer |
 |---|---|---|---|
-| Windows 11 x64 | .NET 11 included | `0.8.0` | [`v0.7.0`](https://github.com/Fettah010/deco/releases/tag/v0.7.0) |
+| Windows 11 x64 | .NET 11 included | `0.8.0` | [`v0.8.0`](https://github.com/Fettah010/deco/releases/tag/v0.8.0) |
 
-> **Release status:** v0.7.0 is published and passed install, first-use,
-> updater, and uninstall smoke checks on the minimum supported Windows 11 version.
-> WinGet is not yet available from the default source.
+> **Release status:** v0.8.0 is published on GitHub Releases (`.NET 11` self-contained).
+> WinGet is not yet available from the default source (upstream PR #498759 remains under review).
 
 ## What you can do
 
