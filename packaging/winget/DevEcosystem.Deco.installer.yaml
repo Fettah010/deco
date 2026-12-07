@@ -11,7 +11,7 @@ Installers:
 - Architecture: x64
   InstallerType: inno
   InstallerUrl: https://github.com/Fettah010/deco/releases/download/v0.8.0/deco-0.8.0-win-x64-setup.exe
-  InstallerSha256: 4415b0e115df1d34a5b477a0a177101a778806d6c457a521e00d1c3f467493ea
+  InstallerSha256: 1831e86b2b64f03ece776d7b506a51ba89ca277e493e08c2bdc715747dfaac5a
   Scope: user
   InstallerSwitches:
     Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
