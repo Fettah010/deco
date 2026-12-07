@@ -21,6 +21,8 @@ public static class PortalSubmission
         string ProductBase = "https://partner.microsoft.com/en-us/dashboard/products")
     {
         public string Overview(string storeId) => $"{ProductBase}/{storeId}/overview";
+        public string Packages(string storeId, string submissionId) =>
+            $"{ProductBase}/{storeId}/submissions/{submissionId}/packages";
         public string Options(string storeId, string submissionId) =>
             $"{ProductBase}/{storeId}/submissions/{submissionId}/options";
         public string Listings(string storeId, string submissionId) =>
@@ -28,6 +30,14 @@ public static class PortalSubmission
     }
 
     public sealed record LocaleText(string Tag, string Description, string Notes);
+
+    public sealed record ApiListingDetails(
+        string Desc,
+        string Notes,
+        string Short,
+        int Images,
+        string DevStudio,
+        List<string> ImageFiles);
 
     public sealed record RunPlan(
         string MsixUpload,
@@ -50,7 +60,12 @@ public static class PortalSubmission
         string ProgressFile,
         string ManifestPath,
         Site SiteConfig,
-        string MsstoreExe);
+        string MsstoreExe,
+        string Engine = "auto",
+        string? SubmissionId = null,
+        string? DevStudio = null,
+        bool StopBeforeSubmit = false,
+        bool SkipMatchingLocales = false);
 
     public sealed record PriceTable(string Base, List<(string Market, string Price)> Rows);
 
@@ -211,8 +226,16 @@ public static class PortalSubmission
 
     public static Dictionary<string, (string Desc, string Notes, string Short, int Images)> ApiListingEntry(string submissionJson)
     {
+        return ApiListingDetailsEntry(submissionJson).ToDictionary(
+            kv => kv.Key,
+            kv => (kv.Value.Desc, kv.Value.Notes, kv.Value.Short, kv.Value.Images),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static Dictionary<string, ApiListingDetails> ApiListingDetailsEntry(string submissionJson)
+    {
         using var doc = JsonDocument.Parse(submissionJson);
-        var map = new Dictionary<string, (string, string, string, int)>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, ApiListingDetails>(StringComparer.OrdinalIgnoreCase);
         if (!doc.RootElement.TryGetProperty("listings", out var listings)
             && !doc.RootElement.TryGetProperty("Listings", out listings))
         {
@@ -228,17 +251,26 @@ public static class PortalSubmission
                 continue;
             }
 
-            int images = 0;
+            var imageFiles = new List<string>();
             if (b.Value.TryGetProperty("images", out var im) || b.Value.TryGetProperty("Images", out im))
             {
-                images = im.ValueKind == JsonValueKind.Array ? im.GetArrayLength() : 0;
+                if (im.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var img in im.EnumerateArray())
+                    {
+                        string file = Str(img, "fileName", "FileName");
+                        imageFiles.Add(file);
+                    }
+                }
             }
 
-            map[prop.Name] = (
+            map[prop.Name] = new ApiListingDetails(
                 Str(b.Value, "description", "Description"),
                 Str(b.Value, "releaseNotes", "ReleaseNotes"),
                 Str(b.Value, "shortDescription", "ShortDescription"),
-                images);
+                imageFiles.Count,
+                Str(b.Value, "devStudio", "DevStudio"),
+                imageFiles);
         }
 
         return map;
@@ -255,6 +287,43 @@ public static class PortalSubmission
 
             return string.Empty;
         }
+    }
+
+    public static bool ShouldSkipMatchingLocale(
+        ApiListingDetails? baseline,
+        LocaleText local,
+        string? expectedDevStudio,
+        IReadOnlyList<string>? localShots,
+        bool checkShots)
+    {
+        if (baseline is null)
+        {
+            return false;
+        }
+
+        if (!string.Equals(baseline.Desc.Trim(), local.Description.Trim(), StringComparison.Ordinal)
+            || !string.Equals(baseline.Notes.Trim(), local.Notes.Trim(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(expectedDevStudio)
+            && !string.Equals(baseline.DevStudio.Trim(), expectedDevStudio.Trim(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (checkShots && localShots is { Count: > 0 })
+        {
+            var expectedNames = localShots.Select(Path.GetFileName).ToList();
+            var remoteNames = baseline.ImageFiles.Select(Path.GetFileName).ToList();
+            if (!remoteNames.SequenceEqual(expectedNames, StringComparer.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static async Task<Dictionary<string, string>> WaitForSubmissionContextAsync(
@@ -327,7 +396,7 @@ public static class PortalSubmission
         try
         {
             session = await PortalDriver.LaunchAsync(
-                plan.ProfileDir, plan.Headed, trace: true, log, ct);
+                plan.ProfileDir, plan.Headed, trace: true, log, ct, plan.Engine);
             page = session.Page;
             close = session.Close;
 
@@ -341,7 +410,7 @@ public static class PortalSubmission
             {
                 log?.Invoke("  headless session is not logged in: popping ONE visible window for sign-in...");
                 (page, close) = await PortalDriver.LoginAssistAsync(close,
-                    plan.ProfileDir, plan.LoginTimeoutSec, log);
+                    plan.ProfileDir, plan.LoginTimeoutSec, log, plan.Engine);
                 ok = await PortalDriver.WaitForLoginAsync(page, 75, null);
             }
 
@@ -355,59 +424,74 @@ public static class PortalSubmission
 
             StepDone("login-ok");
 
-            // 2. app overview.
-            progress.Step("app overview");
-            ILocator? workspace = await PortalDriver.FindClickableForTextAsync(page, "Apps and games");
-            if (workspace is not null)
+            // 2. app overview / 3. start update (or resume existing --submission-id).
+            if (!string.IsNullOrWhiteSpace(plan.SubmissionId))
             {
-                await PortalDriver.ClickStepAsync(page, "workspace card", workspace);
-                await Task.Delay(8000);
+                progress.Step("app overview");
+                StepDone("app-open");
+                progress.Step("start update");
+                string resumeUrl = plan.SiteConfig.Packages(plan.StoreId, plan.SubmissionId);
+                log?.Invoke($"  resuming existing submission {plan.SubmissionId} -> {resumeUrl}");
+                await GotoNetworkIdleAsync(page, resumeUrl);
+                manifest["submissionId"] = plan.SubmissionId;
+                StepDone("submission-resumed");
             }
             else
             {
-                await GotoNetworkIdleAsync(page, plan.SiteConfig.AppsAndGames);
+                // 2. app overview.
+                progress.Step("app overview");
+                ILocator? workspace = await PortalDriver.FindClickableForTextAsync(page, "Apps and games");
+                if (workspace is not null)
+                {
+                    await PortalDriver.ClickStepAsync(page, "workspace card", workspace);
+                    await Task.Delay(8000);
+                }
+                else
+                {
+                    await GotoNetworkIdleAsync(page, plan.SiteConfig.AppsAndGames);
+                }
+
+                ILocator? appLink = null;
+                DateTimeOffset pollEnd = DateTimeOffset.UtcNow.AddSeconds(60);
+                while (DateTimeOffset.UtcNow < pollEnd && appLink is null)
+                {
+                    await Task.Delay(5000);
+                    appLink = await PortalDriver.FindClickableForTextAsync(page, plan.AppName)
+                        ?? await PortalDriver.FindClickableForTextAsync(page, plan.StoreId);
+                }
+
+                if (appLink is null)
+                {
+                    await PortalDriver.InventoryAsync(page);
+                    PortalDriver.Checkpoint("Manual assist",
+                        "The script can't find your app link (route may have moved). In the OPENED browser window, click into the app yourself, so its overview page is showing.",
+                        plan.AutoConfirm);
+                    appLink = await PortalDriver.FindControlAsync(page, "a", [plan.AppName, plan.StoreId]);
+                }
+
+                if (appLink is not null)
+                {
+                    await PortalDriver.ClickStepAsync(page, "app link", appLink);
+                    await Task.Delay(8000);
+                }
+
+                StepDone("app-open");
+
+                // 3. start update.
+                progress.Step("start update");
+                PortalDriver.Checkpoint("Start update", "Click 'Start update' (or open the in-progress draft).", plan.AutoConfirm);
+                ILocator? startUpdate = await PortalDriver.FindControlAsync(page, "button", ["Start update", "New submission", "Update"]);
+                if (startUpdate is null)
+                {
+                    await PortalDriver.InventoryAsync(page);
+                    await PortalDriver.ArtifactAsync(page, $"start-update-missing-{Now()}");
+                    throw new Core.DecoException("Start-update control not found.", "portal-control-missing");
+                }
+
+                await PortalDriver.ClickStepAsync(page, "start update", startUpdate);
+                await Task.Delay(10000);
+                StepDone("update-started");
             }
-
-            ILocator? appLink = null;
-            DateTimeOffset pollEnd = DateTimeOffset.UtcNow.AddSeconds(60);
-            while (DateTimeOffset.UtcNow < pollEnd && appLink is null)
-            {
-                await Task.Delay(5000);
-                appLink = await PortalDriver.FindClickableForTextAsync(page, plan.AppName)
-                    ?? await PortalDriver.FindClickableForTextAsync(page, plan.StoreId);
-            }
-
-            if (appLink is null)
-            {
-                await PortalDriver.InventoryAsync(page);
-                PortalDriver.Checkpoint("Manual assist",
-                    "The script can't find your app link (route may have moved). In the OPENED browser window, click into the app yourself, so its overview page is showing.",
-                    plan.AutoConfirm);
-                appLink = await PortalDriver.FindControlAsync(page, "a", [plan.AppName, plan.StoreId]);
-            }
-
-            if (appLink is not null)
-            {
-                await PortalDriver.ClickStepAsync(page, "app link", appLink);
-                await Task.Delay(8000);
-            }
-
-            StepDone("app-open");
-
-            // 3. start update.
-            progress.Step("start update");
-            PortalDriver.Checkpoint("Start update", "Click 'Start update' (or open the in-progress draft).", plan.AutoConfirm);
-            ILocator? startUpdate = await PortalDriver.FindControlAsync(page, "button", ["Start update", "New submission", "Update"]);
-            if (startUpdate is null)
-            {
-                await PortalDriver.InventoryAsync(page);
-                await PortalDriver.ArtifactAsync(page, $"start-update-missing-{Now()}");
-                throw new Core.DecoException("Start-update control not found.", "portal-control-missing");
-            }
-
-            await PortalDriver.ClickStepAsync(page, "start update", startUpdate);
-            await Task.Delay(10000);
-            StepDone("update-started");
 
             // 4. price baseline (+ API baseline via msstore).
             progress.Step("price baseline");
@@ -433,6 +517,7 @@ public static class PortalSubmission
             var runner = new ProcessRunner();
             string apiSnapshot = await ApiListingSnapshotAsync(runner, plan.MsstoreExe, plan.StoreId, log);
             manifest["apiBaseline"] = apiSnapshot;
+            Dictionary<string, ApiListingDetails> apiBaseline = ApiListingDetailsEntry(apiSnapshot);
             StepDone("price-baseline");
 
             // 5. packages.
@@ -501,12 +586,36 @@ public static class PortalSubmission
 
             // 6. store listings per locale.
             progress.Step("store listings");
-            await EditListingsAsync(page, plan, sections, log);
+            var skippedLocales = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (plan.SkipMatchingLocales)
+            {
+                foreach (var (tag, content) in plan.LocaleContent)
+                {
+                    apiBaseline.TryGetValue(tag, out var baseEntry);
+                    plan.ShotsByLocale.TryGetValue(tag, out var shotList);
+                    if (ShouldSkipMatchingLocale(baseEntry, content, plan.DevStudio, shotList, checkShots: !plan.SkipShots))
+                    {
+                        skippedLocales.Add(tag);
+                        progress.SubStep($"listing:{tag}", "skipped");
+                        log?.Invoke($"  {tag}: matches API baseline (--skip-matching-locales), skipping edit");
+                    }
+                }
+            }
+
+            await EditListingsAsync(page, plan, sections, skippedLocales, progress, log);
             StepDone("listings");
 
             // 7. screenshots per locale.
-            await UploadShotsAsync(page, plan, log);
-            StepDone("screenshots");
+            if (plan.SkipShots)
+            {
+                log?.Invoke("  screenshots: skipped (--skip-shots)");
+                StepDone("screenshots-skipped");
+            }
+            else
+            {
+                await UploadShotsAsync(page, plan, skippedLocales, progress, log);
+                StepDone("screenshots");
+            }
 
             // 8. price verify.
             progress.Step("price verify");
@@ -528,7 +637,7 @@ public static class PortalSubmission
             await EnsurePublishModeAsync(page, plan, sections, log);
             StepDone("publish-mode");
 
-            // 10. pre-submit review (FINAL checkpoint always prompts).
+            // 10. pre-submit review.
             progress.Step("pre-submit review");
             await GotoNetworkIdleAsync(page, plan.SiteConfig.Overview(plan.StoreId));
             try
@@ -552,6 +661,19 @@ public static class PortalSubmission
             }
             catch
             {
+            }
+
+            if (plan.StopBeforeSubmit)
+            {
+                log?.Invoke("Stopping before submit (--stop-before-submit). Draft is saved and verified.");
+                manifest["stoppedBeforeSubmit"] = true;
+                manifest["submitted"] = false;
+                manifest["finishedUtc"] = DateTime.UtcNow.ToString("o");
+                manifest["progressFile"] = plan.ProgressFile;
+                Directory.CreateDirectory(Path.GetDirectoryName(plan.ManifestPath)!);
+                await File.WriteAllTextAsync(plan.ManifestPath,
+                    JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+                return new RunResult(plan.ManifestPath, (List<string>)manifest["steps"]!);
             }
 
             PortalDriver.Checkpoint("FINAL REVIEW",
@@ -742,8 +864,20 @@ public static class PortalSubmission
         throw new Core.DecoException("Package validation timed out after 20 min.", "portal-packages");
     }
 
-    internal static async Task EditListingsAsync(IPage page, RunPlan plan, Dictionary<string, string> sections, Action<string>? log)
+    internal static async Task EditListingsAsync(
+        IPage page,
+        RunPlan plan,
+        Dictionary<string, string> sections,
+        HashSet<string> skippedLocales,
+        PortalDriver.Progress progress,
+        Action<string>? log)
     {
+        if (plan.LocaleContent.Keys.All(skippedLocales.Contains))
+        {
+            log?.Invoke("  listing text: all locales match API baseline, skipped");
+            return;
+        }
+
         // Submission left-nav → Store listings (fallback: direct section URL).
         string listingsDirect = sections.TryGetValue("listings", out string? l) && !string.IsNullOrWhiteSpace(l) ? l
             : sections.TryGetValue("managelanguages", out string? m) && !string.IsNullOrWhiteSpace(m) ? m
@@ -775,7 +909,12 @@ public static class PortalSubmission
 
         foreach (var (tag, content) in plan.LocaleContent)
         {
-            await EditOneLocaleAsync(page, plan, tag, content, log);
+            if (skippedLocales.Contains(tag))
+            {
+                continue;
+            }
+
+            await EditOneLocaleAsync(page, plan, tag, content, progress, log);
         }
 
         log?.Invoke("  listing text: pasted + read-back verified per locale");
@@ -826,7 +965,7 @@ public static class PortalSubmission
     }
 
     internal static async Task EditOneLocaleAsync(
-        IPage page, RunPlan plan, string tag, LocaleText content, Action<string>? log)
+        IPage page, RunPlan plan, string tag, LocaleText content, PortalDriver.Progress progress, Action<string>? log)
     {
         // Find this locale's editor link (tag match, then language-name match).
         string? editorUrl = null;
@@ -897,9 +1036,45 @@ public static class PortalSubmission
             await notes.FillAsync(content.Notes);
         }
 
+        if (!string.IsNullOrWhiteSpace(plan.DevStudio))
+        {
+            await RestoreDevStudioAsync(page, plan.DevStudio, log);
+        }
+
         await PortalDriver.ClickStepAsync(page, $"save the {tag} listing editor",
             page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = new Regex("^save$", RegexOptions.IgnoreCase) }));
+        progress.SubStep($"listing:{tag}", "saved");
         log?.Invoke($"  {tag}: pasted description ({content.Description.Length} chars) + notes, saved");
+    }
+
+    internal static async Task RestoreDevStudioAsync(IPage page, string expectedDevStudio, Action<string>? log)
+    {
+        foreach (var frame in page.Frames)
+        {
+            try
+            {
+                ILocator devInput = frame.Locator("#devStudio, input[name*=\"devStudio\" i]");
+                if (await devInput.CountAsync() == 0)
+                {
+                    devInput = frame.GetByLabel(new Regex("developed by", RegexOptions.IgnoreCase));
+                }
+
+                if (await devInput.CountAsync() > 0 && await devInput.First.IsVisibleAsync())
+                {
+                    string current = (await devInput.First.InputValueAsync()).Trim();
+                    if (!string.Equals(current, expectedDevStudio.Trim(), StringComparison.Ordinal))
+                    {
+                        await devInput.First.FillAsync(expectedDevStudio.Trim());
+                        log?.Invoke($"  restored 'Developed by' -> '{expectedDevStudio.Trim()}' (was '{current}')");
+                    }
+
+                    return;
+                }
+            }
+            catch
+            {
+            }
+        }
     }
 
     internal static string LanguageNameRe(string tag) => tag switch
@@ -947,11 +1122,17 @@ public static class PortalSubmission
         return all.Where(h => Regex.IsMatch(h.Text, "english|french|spanish|german|united states|france|espana|spain|deutschland", RegexOptions.IgnoreCase)).ToList();
     }
 
-    internal static async Task UploadShotsAsync(IPage page, RunPlan plan, Action<string>? log)
+    internal static async Task UploadShotsAsync(
+        IPage page,
+        RunPlan plan,
+        HashSet<string> skippedLocales,
+        PortalDriver.Progress progress,
+        Action<string>? log)
     {
+        bool uploadedAny = false;
         foreach (var (tag, files) in plan.ShotsByLocale)
         {
-            if (files.Count == 0)
+            if (files.Count == 0 || skippedLocales.Contains(tag))
             {
                 continue;
             }
@@ -967,14 +1148,19 @@ public static class PortalSubmission
                 }
 
                 await inputs.First.SetInputFilesAsync(shot);
+                uploadedAny = true;
+                progress.SubStep($"screenshot:{tag}:{Path.GetFileName(shot)}", "uploaded");
                 await Task.Delay(5000);
             }
 
             log?.Invoke($"  {tag}: {files.Count} screenshot(s) uploaded");
         }
 
-        await PortalDriver.ClickStepAsync(page, "save screenshots",
-            page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = new Regex("^save$", RegexOptions.IgnoreCase) }));
+        if (uploadedAny)
+        {
+            await PortalDriver.ClickStepAsync(page, "save screenshots",
+                page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = new Regex("^save$", RegexOptions.IgnoreCase) }));
+        }
     }
 
     internal static async Task EnsurePublishModeAsync(
@@ -1055,6 +1241,12 @@ public static class PortalSubmission
 
             await PortalDriver.ClickStepAsync(page, "save the Submission options",
                 page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = new Regex("^save$", RegexOptions.IgnoreCase) }));
+            if (!Regex.IsMatch(page.Url, "/options", RegexOptions.IgnoreCase))
+            {
+                log?.Invoke($"  options Save redirected to {page.Url}; reloading {optionsUrl} to verify publish mode");
+                await GotoNetworkIdleAsync(page, optionsUrl);
+            }
+
             modeNow = await ReadPublishModeAsync(page);
         }
 

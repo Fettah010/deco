@@ -12,7 +12,7 @@ Microsoft remains responsible for certification and publication.
 
 | Supported distribution | Self-contained runtime | Source version | Latest published installer |
 |---|---|---|---|
-| Windows 11 x64 | .NET 10 included | `0.7.0` | [`v0.7.0`](https://github.com/Fettah010/deco/releases/tag/v0.7.0) |
+| Windows 11 x64 | .NET 11 included | `0.8.0` | [`v0.7.0`](https://github.com/Fettah010/deco/releases/tag/v0.7.0) |
 
 > **Release status:** v0.7.0 is published and passed install, first-use,
 > updater, and uninstall smoke checks on the minimum supported Windows 11 version.
@@ -26,7 +26,7 @@ Microsoft remains responsible for certification and publication.
 | Build and validate | `build`, `smoke`, `test`, `wack` | Package MSIX or Velopack builds, run checks, and report Windows App Certification Kit results. |
 | Capture screenshots | `vm`, `sandbox`, `store shots` | Capture through Hyper-V or Windows Sandbox and prepare Store-ready assets. |
 | Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
-| Submit and monitor | `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Run staged Store workflows, keep evidence, and monitor certification. |
+| Submit and monitor | `store inspect`, `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Inspect remote Store drafts, run staged Store workflows, keep evidence, and monitor certification. |
 | Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check and apply direct-installer updates, manage versions, generate project assets, and use supporting integrations. |
 
 Run `deco <command> --help` for the complete options and examples.
@@ -34,10 +34,10 @@ Run `deco <command> --help` for the complete options and examples.
 ## Requirements
 
 - Windows 11 x64, version 24H2 (build 26100) or later, limited to releases
-  currently supported for .NET 10. See Microsoft's
+  currently supported for .NET 11. See Microsoft's
   [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
 - The direct Windows x64 installer is self-contained and does not require
-  .NET. The .NET 10 SDK and runtime are needed only to install from source or
+  .NET. The .NET 11 SDK and runtime are needed only to install from source or
   develop `deco`.
 - [Microsoft Store Developer CLI](https://aka.ms/msstore-cli) for Store API
   workflows; it is not required for basic CLI use. Install with
@@ -92,7 +92,7 @@ updates from v0.6.1 onward use the default prompt.
 ## Install from source (maintainers)
 
 The source installer builds from a repository checkout and requires the
-.NET 10 SDK and runtime:
+.NET 11 SDK and runtime:
 
 ```powershell
 git clone https://github.com/Fettah010/deco.git

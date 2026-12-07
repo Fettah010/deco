@@ -14,4 +14,5 @@ public sealed record ProjectContext(
     string StoreDir,
     string ListingSourceDir,
     string? VmName,
-    string? VmUser);
+    string? VmUser,
+    string? DevStudio = null);

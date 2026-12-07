@@ -8,6 +8,56 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07 — agentic Store pipeline hardening & .NET 11
+
+### Added
+
+- `deco store inspect`: read-only summary of the remote Partner Center
+  submission draft (`--format json`, `--dry-run`) with local diffing against
+  `Store/ListingSource`, `devStudio`, and screenshot sets.
+- `deco release store --check`: read-only pre-submit gate returning structured
+  JSON/table diagnostics across version progression, git tree cleanliness,
+  approved listings, approved screenshots, `.msixupload` presence, and Partner
+  Center draft status.
+- `deco store portal` resumability and agent-control flags: `--engine
+  <auto|cloak|edge>`, `--submission-id <id>`, `--locales <csv>`,
+  `--stop-before-submit`, `--skip-matching-locales`, plus granular per-locale
+  and per-screenshot `--progress-json` events.
+- Optional `devStudio` field in `.devcli.json` (`ProjectManifest`) for
+  configuring the expected Partner Center "Developed by" display name.
+
+### Improved
+
+- Upgraded all `DevCli` projects, packaging scripts (`build-installer.ps1`,
+  `install.ps1`), and CI release-candidate workflow from `.NET 10` (`net10.0`)
+  to `.NET 11` (`net11.0`); updated `deco doctor` SDK/runtime checks to
+  accept `.NET 11` (and `.NET 10`).
+- Added `ProductCode` (`{C7FBE6B5-A8D0-4C6C-A5C2-75D3B4BB9F01}_is1`) to the
+  v0.8.0 WinGet installer manifest `AppsAndFeaturesEntries` for ARP
+  correlation testing.
+
+### Fixed
+
+- Aligned `--auto-confirm` help text and `PortalDriver.Checkpoint` so
+  non-TTY agent runs can auto-confirm all checkpoints including `FINAL REVIEW`
+  (pair with `--stop-before-submit` to review before submitting).
+- Fixed `PortalSubmission.EnsurePublishModeAsync` to reload `optionsUrl` when
+  saving `/options` redirects to `/overview`.
+- Added `DevStudio` parsing, restoration, and local-diff verification in
+  `PortalSubmission` and `StoreInspect`.
+- Fixed `deco store portal --skip-packages` so it no longer requires a local
+  `.msixupload` file, and respected `--skip-shots` in `PortalSubmission`.
+- Scoped `deco store shots` git provenance (`StoreShots.IsProvenanceRelevantPath`)
+  to exclude non-build documentation (`docs/**`, root `*.md`) so post-capture
+  handoff docs do not invalidate approved screenshots.
+
+### Distribution status
+
+- Source version fields are synchronized to `0.8.0` on `.NET 11` (`net11.0`).
+- Upstream WinGet PR `microsoft/winget-pkgs#498759` (v0.7.0) remains open and
+  awaiting moderator review; v0.8.0 installer build/checksum, clean-VM
+  validation, and release promotion remain external/release-tag steps.
+
 ## [0.7.0] - 2026-12-06 — distribution reliability and first-use proof
 
 ### Improved

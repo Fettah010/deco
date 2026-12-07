@@ -18,7 +18,8 @@ static partial class Program
         string certNotes, string packageDir, bool skipTests, bool skipBuild, bool requireShots,
         bool skipShots, bool skipWack, bool certifiedConfirmed, bool rehearse, bool listingOnly,
         bool skipSubmit, bool dryRun, bool resume, bool allowDirty, bool cleanupOnFail,
-        int buildTimeoutSec, int pollTimeoutSec, int wackTimeoutSec, string[] stageFilter, bool listStages)
+        int buildTimeoutSec, int pollTimeoutSec, int wackTimeoutSec, string[] stageFilter, bool listStages,
+        bool check)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -118,6 +119,13 @@ static partial class Program
         }
 
         string msixDir = ctx.MsixDir;
+        if (check)
+        {
+            return RunReleaseStoreCheck(
+                ctx, format, noAnsi, allowDirty, version, listingVersion, versionQuad,
+                msixDir, shotsDir, appId, dryRun);
+        }
+
         string stateFile = Path.Combine(msixDir, $"release-state-{version}.json");
         var resumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (resume && !dryRun && File.Exists(stateFile))
@@ -964,6 +972,167 @@ static partial class Program
             return System.Text.Json.JsonSerializer.Serialize(doc.RootElement,
                 new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
         }
+    }
+
+    private sealed record ReleaseGateCheck(string Name, string Status, string Detail);
+
+    private static int RunReleaseStoreCheck(
+        ProjectContext ctx,
+        string format,
+        bool noAnsi,
+        bool allowDirty,
+        string version,
+        string listingVersion,
+        string versionQuad,
+        string msixDir,
+        string shotsDir,
+        string appId,
+        bool dryRun)
+    {
+        format = format.Trim().ToLowerInvariant();
+        var gates = new List<ReleaseGateCheck>();
+        IProcessRunner runner = new ProcessRunner();
+
+        void Add(string name, bool ok, string detail) =>
+            gates.Add(new ReleaseGateCheck(name, ok ? "pass" : "fail", detail));
+
+        // 1. Version & progression
+        Add("version-quad", Regex.IsMatch(versionQuad, @"^\d+\.\d+\.\d+\.\d+$"), versionQuad);
+
+        // 2. Git clean check
+        try
+        {
+            ProcessResult status = runner.RunAsync("git", ["status", "--porcelain=v1"], ctx.RepoRoot, TimeSpan.FromSeconds(30))
+                .GetAwaiter().GetResult();
+            var trackedDirty = status.StdOut.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Where(l => !l.StartsWith("??", StringComparison.Ordinal)).ToList();
+            if (trackedDirty.Count == 0 || allowDirty)
+            {
+                Add("git-clean", true, trackedDirty.Count == 0 ? "clean" : $"{trackedDirty.Count} tracked change(s) (--allow-dirty)");
+            }
+            else
+            {
+                Add("git-clean", false, $"{trackedDirty.Count} tracked file(s) modified");
+            }
+        }
+        catch (Exception ex)
+        {
+            gates.Add(new ReleaseGateCheck("git-clean", "warn", ex.Message));
+        }
+
+        // 3. Listings approval
+        try
+        {
+            var bundle = StoreListingBundle.Load(ctx.ListingSourceDir, listingVersion, ctx.RepoRoot, ctx.Locales, allowDraft: false);
+            Add("listings-approved", bundle.IsApproved, $"{bundle.Locales.Count} locale(s)");
+        }
+        catch (Exception ex)
+        {
+            Add("listings-approved", false, ex.Message);
+        }
+
+        // 4. Screenshot manifest + approval
+        string candidateDir = string.IsNullOrWhiteSpace(shotsDir)
+            ? Path.Combine(ctx.StoreDir, listingVersion)
+            : Path.GetFullPath(shotsDir);
+        try
+        {
+            ShotProvenance prov = GatherShotProvenance(runner, ctx, listingVersion, "Release", ctx.Locales);
+            StoreShots.TestedManifest tested = StoreShots.TestManifest(
+                candidateDir, listingVersion, "Release", prov.Plan, prov.PlanSha, prov.Provenance, requireApproval: true);
+            int imgCount = tested.Manifest.GetProperty("images").GetArrayLength();
+            Add("screenshots-approved", true, $"{imgCount} image(s) verified in {candidateDir}");
+        }
+        catch (Exception ex)
+        {
+            Add("screenshots-approved", false, ex.Message);
+        }
+
+        // 5. .msixupload presence
+        string uploadName = $"{ctx.AppId}_{versionQuad}_multi.msixupload";
+        string multiUpload = Path.Combine(msixDir, uploadName);
+        if (!File.Exists(multiUpload) && Directory.Exists(msixDir))
+        {
+            string? fallbackUpload = Directory.GetFiles(msixDir, "*.msixupload")
+                .OrderByDescending(File.GetLastWriteTimeUtc)
+                .FirstOrDefault();
+            if (fallbackUpload is not null)
+            {
+                multiUpload = fallbackUpload;
+            }
+        }
+
+        Add("msixupload-present", File.Exists(multiUpload), File.Exists(multiUpload) ? multiUpload : $"missing {multiUpload}");
+
+        // 6. Remote Partner Center draft state (read-only, best effort when configured)
+        if (dryRun || string.IsNullOrWhiteSpace(appId))
+        {
+            gates.Add(new ReleaseGateCheck("partner-center-draft", "skip",
+                dryRun ? "dry-run" : "no --app-id / storeAppId configured"));
+        }
+        else
+        {
+            string? msstore = MsstoreConfig.FindCli(runner,
+                (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator));
+            if (string.IsNullOrWhiteSpace(msstore))
+            {
+                gates.Add(new ReleaseGateCheck("partner-center-draft", "skip", "msstore CLI not installed"));
+            }
+            else
+            {
+                try
+                {
+                    ProcessResult st = runner.RunAsync(msstore, ["submission", "status", appId],
+                        timeout: TimeSpan.FromSeconds(60)).GetAwaiter().GetResult();
+                    if (st.ExitCode == 0)
+                    {
+                        gates.Add(new ReleaseGateCheck("partner-center-draft", "pass",
+                            (st.StdOut + " " + st.StdErr).Trim().Replace("\r", string.Empty).Replace("\n", " ")));
+                    }
+                    else
+                    {
+                        gates.Add(new ReleaseGateCheck("partner-center-draft", "warn",
+                            $"msstore submission status exited {st.ExitCode}"));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    gates.Add(new ReleaseGateCheck("partner-center-draft", "warn", ex.Message));
+                }
+            }
+        }
+
+        bool allOk = gates.All(g => g.Status != "fail");
+        if (format == "json")
+        {
+            EmitJson(new
+            {
+                tool = CliConstants.ToolName,
+                version = CliConstants.Version,
+                command = "release store --check",
+                ready = allOk,
+                appId,
+                releaseVersion = version,
+                gates,
+            });
+        }
+        else
+        {
+            DevCli.Commands.CliConsole.Info($"Release Store Pre-Submit Check ({ctx.AppId} {version})", noAnsi);
+            foreach (ReleaseGateCheck g in gates)
+            {
+                string marker = g.Status switch
+                {
+                    "pass" => "[PASS]",
+                    "fail" => "[FAIL]",
+                    "warn" => "[WARN]",
+                    _ => "[SKIP]",
+                };
+                Console.WriteLine($"  {marker} {g.Name}: {g.Detail}");
+            }
+        }
+
+        return allOk ? ExitCodes.Success : ExitCodes.Error;
     }
 
 }

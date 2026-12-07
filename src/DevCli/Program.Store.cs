@@ -92,10 +92,20 @@ static partial class Program
         }
 
         string[] status = GitOut("git", ["status", "--porcelain", "--untracked-files=all"])
-            .Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        string trackedDiff = GitOut("git", ["-c", "core.safecrlf=false", "diff", "--binary", "HEAD", "--"]);
+            .Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(l => StoreShots.IsProvenanceRelevantPath(StoreShots.ExtractPorcelainPath(l)))
+            .ToArray();
+        string[] dirtyTracked = GitOut("git", ["diff", "--name-only", "HEAD"])
+            .Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(StoreShots.IsProvenanceRelevantPath)
+            .ToArray();
+        string trackedDiff = dirtyTracked.Length == 0
+            ? string.Empty
+            : GitOut("git", ["diff", "--binary", "HEAD", "--", .. dirtyTracked]);
         string[] untracked = GitOut("git", ["ls-files", "--others", "--exclude-standard"])
-            .Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            .Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(StoreShots.IsProvenanceRelevantPath)
+            .ToArray();
         var untrackedHashes = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string rel in untracked)
         {
@@ -1320,7 +1330,9 @@ static partial class Program
         string upload, string descriptionFile, string shotsDir, string releaseNotesOverride,
         string publishMode, string storeId, string profileDir, string version, string listingSource,
         bool autoConfirm, bool headed, bool noLoginAssist, bool skipShots, bool skipPackages,
-        bool certifiedConfirmed, int loginTimeoutSec, string progressFile, bool dryRun, bool selfTest)
+        bool certifiedConfirmed, int loginTimeoutSec, string progressFile,
+        string engine, string submissionId, string localesCsv, bool stopBeforeSubmit, bool skipMatchingLocales,
+        bool dryRun, bool selfTest)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -1356,6 +1368,16 @@ static partial class Program
             return ExitCodes.UsageOrAuthNeeded;
         }
 
+        try
+        {
+            _ = PortalSession.ParseEngine(engine);
+        }
+        catch (DecoException ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ex.ExitCode;
+        }
+
         if (loginTimeoutSec <= 0)
         {
             loginTimeoutSec = 600;
@@ -1388,7 +1410,7 @@ static partial class Program
             }
         }
 
-        if (string.IsNullOrWhiteSpace(upload) || !File.Exists(upload))
+        if (!skipPackages && (string.IsNullOrWhiteSpace(upload) || !File.Exists(upload)))
         {
             Console.Error.WriteLine("Error: No .msixupload found. Build one first.");
             return ExitCodes.Error;
@@ -1422,7 +1444,15 @@ static partial class Program
             listingSource = ctx.ListingSourceDir;
         }
 
-        string[] locales = ctx.Locales;
+        string[] locales = string.IsNullOrWhiteSpace(localesCsv)
+            ? ctx.Locales
+            : localesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (locales.Length == 0)
+        {
+            Console.Error.WriteLine("Error: --locales resolved to an empty list.");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
         Dictionary<string, PortalContent.LocaleContent> localeContent;
         try
         {
@@ -1455,9 +1485,11 @@ static partial class Program
 
         if (dryRun)
         {
-            double mb = Math.Round(new FileInfo(upload).Length / 1048576.0, 1);
+            string uploadSummary = string.IsNullOrWhiteSpace(upload) || !File.Exists(upload)
+                ? "(skipped via --skip-packages)"
+                : $"{upload} ({Math.Round(new FileInfo(upload).Length / 1048576.0, 1)} MB)";
             Console.WriteLine("DRYRUN preflight OK:");
-            Console.WriteLine($"  upload: {upload} ({mb} MB)");
+            Console.WriteLine($"  upload: {uploadSummary}");
             foreach (string loc in locales)
             {
                 var c = localeContent[loc];
@@ -1466,13 +1498,20 @@ static partial class Program
             }
 
             Console.WriteLine($"  listing version: {version} (publish mode {publishMode})");
+            Console.WriteLine($"  engine: {engine}, submission-id: {(string.IsNullOrWhiteSpace(submissionId) ? "(new)" : submissionId)}");
+            Console.WriteLine($"  flags: stop-before-submit={stopBeforeSubmit}, skip-matching-locales={skipMatchingLocales}, skip-shots={skipShots}, skip-packages={skipPackages}");
             Console.WriteLine("  price gate: snapshot-then-compare the Portal price table (abort on any delta)");
             Console.WriteLine($"  profile: {profileDir}");
             Console.WriteLine($"  window: {(headed ? "headed (forced via --headed)" : "headless (login window only if needed)")}");
             Console.WriteLine($"  progress: {progressFile}");
-            Console.WriteLine("DRYRUN would: ensure login -> Apps and games card -> app -> start update -> "
-                + "price baseline -> upload package -> per-locale listings (paste + read-back) -> "
-                + "per-locale screenshots -> price verify -> publish-mode verify -> checkpoint review -> submit -> manifest.");
+            Console.WriteLine("DRYRUN would: ensure login -> "
+                + (string.IsNullOrWhiteSpace(submissionId) ? "Apps and games card -> app -> start update -> " : $"resume submission {submissionId} -> ")
+                + "price baseline -> "
+                + (skipPackages ? "reuse staged packages -> " : "upload package -> ")
+                + "per-locale listings (paste + read-back) -> "
+                + (skipShots ? "skip screenshots -> " : "per-locale screenshots -> ")
+                + "price verify -> publish-mode verify -> "
+                + (stopBeforeSubmit ? "stop before submit -> manifest." : "checkpoint review -> submit -> manifest."));
             return ExitCodes.Success;
         }
 
@@ -1488,7 +1527,12 @@ static partial class Program
             autoConfirm, headed, noLoginAssist, skipShots, skipPackages, certifiedConfirmed,
             loginTimeoutSec, 120, progressFile,
             Path.Combine(ctx.MsixDir, "portal-manifest.json"),
-            new PortalSubmission.Site(), msstore);
+            new PortalSubmission.Site(), msstore,
+            engine,
+            string.IsNullOrWhiteSpace(submissionId) ? null : submissionId.Trim(),
+            ctx.DevStudio,
+            stopBeforeSubmit,
+            skipMatchingLocales);
 
         try
         {
@@ -1814,6 +1858,202 @@ static partial class Program
 
             DevCli.Commands.CliConsole.Success($"Pricing updated on the pending draft for {appId} (uncommitted).", noAnsi);
             DevCli.Commands.CliConsole.Info("Review in Partner Center, then commit (msstore submission publish <appId>).", noAnsi);
+            return ExitCodes.Success;
+        }
+        catch (DecoException ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ex.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ExitCodes.Error;
+        }
+    }
+
+    private static int RunStoreInspect(string? project, string verbosity, string format, bool noAnsi,
+        string storeId, string version, string listingSource, string shotsDir, bool dryRun)
+    {
+        if (!ValidateGlobals(verbosity, format, out string globalError))
+        {
+            Console.Error.WriteLine(globalError);
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        format = format.Trim().ToLowerInvariant();
+        ProjectContext ctx;
+        try
+        {
+            ctx = ProjectDiscovery.Discover(project);
+        }
+        catch (DecoException ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ex.ExitCode;
+        }
+
+        string appId = StoreCred(storeId, "DEVCLOUD_STORE_APP_ID", "DECO_STORE_APP_ID", "DEVTEM_STORE_APP_ID");
+        if (string.IsNullOrWhiteSpace(appId))
+        {
+            appId = ctx.StoreAppId ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(appId))
+        {
+            Console.Error.WriteLine("Error: Store Product ID missing. Pass --store-id or set storeAppId in .devcli.json.");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            version = ctx.InformationalVersion ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(listingSource))
+        {
+            listingSource = ctx.ListingSourceDir;
+        }
+
+        if (dryRun)
+        {
+            if (format == "json")
+            {
+                EmitJson(new
+                {
+                    tool = CliConstants.ToolName,
+                    version = CliConstants.Version,
+                    command = "store inspect",
+                    dryRun = true,
+                    storeId = appId,
+                    listingVersion = version,
+                    commands = new[]
+                    {
+                        $"msstore apps get {appId} --output-stream stderr",
+                        $"msstore submission get {appId} --output-stream stderr",
+                    },
+                });
+            }
+            else
+            {
+                Console.WriteLine($"[dry-run] Would run: msstore apps get {appId} --output-stream stderr");
+                Console.WriteLine($"[dry-run] Would run: msstore submission get {appId} --output-stream stderr");
+            }
+
+            return ExitCodes.Success;
+        }
+
+        try
+        {
+            IProcessRunner runner = new ProcessRunner();
+            string msstore = MsstoreConfig.RequireCli(runner, "store inspect requires msstore");
+
+            ProcessResult subRes = runner.RunAsync(msstore, ["submission", "get", appId, "--output-stream", "stderr"],
+                timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
+            if (subRes.ExitCode != 0)
+            {
+                throw new DecoException($"msstore submission get failed (exit {subRes.ExitCode}).", "store-inspect-failed");
+            }
+
+            string subJson = StoreInspect.ExtractFirstJsonObject(subRes.StdOut + "\n" + subRes.StdErr);
+
+            string? appsJson = null;
+            ProcessResult appsRes = runner.RunAsync(msstore, ["apps", "get", appId, "--output-stream", "stderr"],
+                timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
+            if (appsRes.ExitCode == 0)
+            {
+                try
+                {
+                    appsJson = StoreInspect.ExtractFirstJsonObject(appsRes.StdOut + "\n" + appsRes.StdErr);
+                }
+                catch
+                {
+                }
+            }
+
+            IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings = null;
+            IReadOnlyDictionary<string, List<string>>? localShots = null;
+            if (!string.IsNullOrWhiteSpace(version) && Directory.Exists(listingSource))
+            {
+                try
+                {
+                    localListings = PortalContent.ResolveLocaleContent(
+                        listingSource, version, ctx.Locales, string.Empty, string.Empty, certifiedConfirmed: true);
+                }
+                catch
+                {
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(shotsDir) || Directory.Exists(ctx.StoreDir))
+            {
+                try
+                {
+                    string effectiveShots = string.IsNullOrWhiteSpace(shotsDir)
+                        ? Path.Combine(ctx.StoreDir, version, "screenshots")
+                        : shotsDir;
+                    if (Directory.Exists(effectiveShots))
+                    {
+                        localShots = PortalContent.DiscoverShots(effectiveShots, ctx.Locales, null);
+                    }
+                }
+                catch
+                {
+                }
+            }
+
+            StoreInspect.DraftSummary summary = StoreInspect.Parse(subJson, appsJson, localListings, localShots, ctx.DevStudio);
+            if (format == "json")
+            {
+                EmitJson(new
+                {
+                    tool = CliConstants.ToolName,
+                    version = CliConstants.Version,
+                    command = "store inspect",
+                    dryRun = false,
+                    storeId = appId,
+                    pendingSubmissionId = summary.PendingSubmissionId,
+                    status = summary.Status,
+                    targetPublishMode = summary.TargetPublishMode,
+                    lastPublishedId = summary.LastPublishedId,
+                    packages = summary.Packages,
+                    locales = summary.Locales,
+                    diffAgainstLocal = summary.DiffAgainstLocal,
+                });
+            }
+            else
+            {
+                DevCli.Commands.CliConsole.Info($"Store Inspect ({appId})", noAnsi);
+                Console.WriteLine($"  pendingSubmissionId: {summary.PendingSubmissionId ?? "(none)"}");
+                Console.WriteLine($"  status:              {summary.Status}");
+                Console.WriteLine($"  targetPublishMode:   {summary.TargetPublishMode}");
+                Console.WriteLine($"  lastPublishedId:     {summary.LastPublishedId ?? "(unknown)"}");
+                Console.WriteLine($"  packages:            {summary.Packages.Count}");
+                foreach (var pkg in summary.Packages)
+                {
+                    Console.WriteLine($"    - {pkg.FileName} ({pkg.Version}, {pkg.Architecture}, {pkg.FileStatus})");
+                }
+
+                Console.WriteLine($"  locales:             {summary.Locales.Count}");
+                foreach (var loc in summary.Locales.Values.OrderBy(l => l.Tag, StringComparer.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine($"    - {loc.Tag}: desc={loc.DescLen}, short={loc.ShortLen}, features={loc.FeaturesCount}, devStudio='{loc.DevStudio}', images={loc.Images.Count}");
+                }
+
+                if (summary.DiffAgainstLocal.Count == 0)
+                {
+                    DevCli.Commands.CliConsole.Success("Local diff: all checked fields match.", noAnsi);
+                }
+                else
+                {
+                    DevCli.Commands.CliConsole.Warn($"Local diff ({summary.DiffAgainstLocal.Count} mismatch(es)):", noAnsi);
+                    foreach (string d in summary.DiffAgainstLocal)
+                    {
+                        Console.WriteLine($"    ! {d}");
+                    }
+                }
+            }
+
             return ExitCodes.Success;
         }
         catch (DecoException ex)

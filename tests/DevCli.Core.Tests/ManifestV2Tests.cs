@@ -145,4 +145,16 @@ public sealed class ManifestV2Tests : IDisposable
 
         Assert.Equal(Path.GetFullPath(abs), ctx.MsixDir);
     }
+
+    [Fact]
+    public void Discover_ResolvesDevStudio_AndNullWhenBlank()
+    {
+        WriteManifest("""{ "appId": "SampleApp", "devStudio": "  fettah  " }""");
+        ProjectContext ctx = ProjectDiscovery.Discover(_tmp);
+        Assert.Equal("fettah", ctx.DevStudio);
+
+        WriteManifest("""{ "appId": "SampleApp", "devStudio": "   " }""");
+        ProjectContext blank = ProjectDiscovery.Discover(_tmp);
+        Assert.Null(blank.DevStudio);
+    }
 }

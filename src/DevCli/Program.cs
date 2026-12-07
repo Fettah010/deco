@@ -502,6 +502,7 @@ static partial class Program
         var rWackTimeout = new Option<int>("--wack-timeout-sec") { Description = "WACK timeout (default: 1200)." };
         var rStage = new Option<string[]>("--stage") { Description = "Run only these stages (0-7 or names), repeatable." };
         var rListStages = new Option<bool>("--list-stages") { Description = "Print the stage graph and exit." };
+        var rCheck = new Option<bool>("--check") { Description = "Read-only pre-submit gate check (exit 0 when ready, nonzero with diagnostics otherwise)." };
         relStore.Options.Add(rPublisher);
         relStore.Options.Add(rAppId);
         relStore.Options.Add(rTenant);
@@ -532,6 +533,7 @@ static partial class Program
         relStore.Options.Add(rWackTimeout);
         relStore.Options.Add(rStage);
         relStore.Options.Add(rListStages);
+        relStore.Options.Add(rCheck);
         release.Subcommands.Add(relStore);
         relStore.SetAction((ParseResult pr) => RunReleaseStore(
             pr.GetValue(projectOption),
@@ -567,7 +569,8 @@ static partial class Program
             pr.GetValue(rPollTimeout),
             pr.GetValue(rWackTimeout),
             pr.GetValue(rStage) ?? [],
-            pr.GetValue(rListStages)));
+            pr.GetValue(rListStages),
+            pr.GetValue(rCheck)));
 
         var store = new Command("store", "Microsoft Store listing, screenshot and evidence workflows.");
         root.Subcommands.Add(store);
@@ -789,7 +792,7 @@ static partial class Program
         var ptProfile = new Option<string>("--profile") { Description = "Browser profile dir (default: %LocalAppData%/<App>/portal-profile)." };
         var ptVersion = new Option<string>("--version") { Description = "Listing version (default: csproj InformationalVersion)." };
         var ptListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir or <repo>/Store/ListingSource)." };
-        var ptAutoConfirm = new Option<bool>("--auto-confirm") { Description = "Auto-confirm checkpoints (final review still prompts)." };
+        var ptAutoConfirm = new Option<bool>("--auto-confirm") { Description = "Auto-confirm all checkpoints, including final review (pair with --stop-before-submit to inspect first)." };
         var ptHeaded = new Option<bool>("--headed") { Description = "Force a visible window (debugging)." };
         var ptNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Never pop the login window (exit 2 instead; CI)." };
         var ptSkipShots = new Option<bool>("--skip-shots") { Description = "Do not upload listing images." };
@@ -797,6 +800,11 @@ static partial class Program
         var ptCertified = new Option<bool>("--certified-confirmed") { Description = "Confirm 'certified' wording cross-check done." };
         var ptLoginTimeout = new Option<int>("--login-timeout") { Description = "Manual sign-in wait seconds (default: 600)." };
         var ptProgress = new Option<string>("--progress-json") { Description = "JSONL progress file (default: temp)." };
+        var ptEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
+        var ptSubmissionId = new Option<string>("--submission-id") { Description = "Resume an existing PendingCommit submission ID." };
+        var ptLocales = new Option<string>("--locales") { Description = "Comma-separated locale subset to process (default: project locales)." };
+        var ptStopBeforeSubmit = new Option<bool>("--stop-before-submit") { Description = "Save and verify draft, then stop before clicking Submit." };
+        var ptSkipMatchingLocales = new Option<bool>("--skip-matching-locales") { Description = "Skip locales whose remote API baseline already matches local content." };
         var ptDryRun = new Option<bool>("--dry-run") { Description = "Preflight only, no browser." };
         var ptSelfTest = new Option<bool>("--self-test") { Description = "Engine self-test on local fixtures (no Partner Center contact)." };
         portal.Options.Add(ptUpload);
@@ -816,6 +824,11 @@ static partial class Program
         portal.Options.Add(ptCertified);
         portal.Options.Add(ptLoginTimeout);
         portal.Options.Add(ptProgress);
+        portal.Options.Add(ptEngine);
+        portal.Options.Add(ptSubmissionId);
+        portal.Options.Add(ptLocales);
+        portal.Options.Add(ptStopBeforeSubmit);
+        portal.Options.Add(ptSkipMatchingLocales);
         portal.Options.Add(ptDryRun);
         portal.Options.Add(ptSelfTest);
         store.Subcommands.Add(portal);
@@ -841,6 +854,11 @@ static partial class Program
             pr.GetValue(ptCertified),
             pr.GetValue(ptLoginTimeout),
             pr.GetValue(ptProgress) ?? string.Empty,
+            pr.GetValue(ptEngine) ?? "auto",
+            pr.GetValue(ptSubmissionId) ?? string.Empty,
+            pr.GetValue(ptLocales) ?? string.Empty,
+            pr.GetValue(ptStopBeforeSubmit),
+            pr.GetValue(ptSkipMatchingLocales),
             pr.GetValue(ptDryRun),
             pr.GetValue(ptSelfTest)));
 
@@ -896,6 +914,29 @@ static partial class Program
             pr.GetValue(ppRunDir) ?? string.Empty,
             pr.GetValue(ppDryRun),
             pr.GetValue(ppSelfTest)));
+
+        var inspect = new Command("inspect", "Inspect the remote Partner Center submission draft and diff against local sources. E.g. deco store inspect --store-id 9P6W3CDKNPMH --format json");
+        var inStoreId = new Option<string>("--store-id") { Description = "Store Product ID (default: manifest storeAppId)." };
+        var inVersion = new Option<string>("--version") { Description = "Listing version for local diff (default: csproj InformationalVersion)." };
+        var inListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir or <repo>/Store/ListingSource)." };
+        var inShots = new Option<string>("--shots") { Description = "Screenshots dir or matrix root for local diff." };
+        var inDryRun = new Option<bool>("--dry-run") { Description = "Print the msstore commands that would run without contacting Partner Center." };
+        inspect.Options.Add(inStoreId);
+        inspect.Options.Add(inVersion);
+        inspect.Options.Add(inListingSource);
+        inspect.Options.Add(inShots);
+        inspect.Options.Add(inDryRun);
+        store.Subcommands.Add(inspect);
+        inspect.SetAction((ParseResult pr) => RunStoreInspect(
+            pr.GetValue(projectOption),
+            pr.GetValue(verbosityOption) ?? "normal",
+            pr.GetValue(formatOption) ?? "table",
+            pr.GetValue(noAnsiOption),
+            pr.GetValue(inStoreId) ?? string.Empty,
+            pr.GetValue(inVersion) ?? string.Empty,
+            pr.GetValue(inListingSource) ?? string.Empty,
+            pr.GetValue(inShots) ?? string.Empty,
+            pr.GetValue(inDryRun)));
 
         var certWatch = new Command("cert-watch", "Watch Partner Center certification (polls msstore status; --list/--all for multiple apps, hourly task for multi-day waits). E.g. deco store cert-watch --once");
         certWatch.Aliases.Add("certwatch");

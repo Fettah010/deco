@@ -70,6 +70,9 @@ public sealed class DoctorChecksTests : IDisposable
         var ok = new FakeProc((exe, args) => Ok("10.0.100 [C:\\dotnet]\n8.0.400 [C:\\dotnet]\n"));
         Assert.Equal("pass", (await DoctorChecks.DotnetSdkAsync(ok)).Status);
 
+        var ok11 = new FakeProc((exe, args) => Ok("11.0.100 [C:\\dotnet]\n"));
+        Assert.Equal("pass", (await DoctorChecks.DotnetSdkAsync(ok11)).Status);
+
         var missing = new FakeProc((exe, args) => Ok("8.0.400 [C:\\dotnet]\n"));
         var miss = await DoctorChecks.DotnetSdkAsync(missing);
         Assert.Equal("fail", miss.Status);
@@ -84,6 +87,9 @@ public sealed class DoctorChecksTests : IDisposable
     {
         var ok = new FakeProc((exe, args) => Ok("Microsoft.NETCore.App 10.0.0 [C:\\dotnet]\n"));
         Assert.Equal("pass", (await DoctorChecks.DotnetRuntimeAsync(ok)).Status);
+
+        var ok11 = new FakeProc((exe, args) => Ok("Microsoft.NETCore.App 11.0.0 [C:\\dotnet]\n"));
+        Assert.Equal("pass", (await DoctorChecks.DotnetRuntimeAsync(ok11)).Status);
 
         var missing = new FakeProc((exe, args) => Ok("Microsoft.NETCore.App 8.0.0 [C:\\dotnet]\n"));
         Assert.Equal("fail", (await DoctorChecks.DotnetRuntimeAsync(missing)).Status);

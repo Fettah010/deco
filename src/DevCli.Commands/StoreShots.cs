@@ -55,6 +55,56 @@ public static class StoreShots
         string? HarnessSha256,
         Dictionary<string, string> ListingHashes);
 
+    /// <summary>
+    /// Returns true if a repo-relative path can affect app build, listing text,
+    /// or screenshot capture; excludes non-build documentation (docs/**, root *.md)
+    /// so post-capture handoff docs do not invalidate approved screenshots.
+    /// </summary>
+    public static bool IsProvenanceRelevantPath(string? relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath))
+        {
+            return false;
+        }
+
+        string norm = relativePath.Replace('\\', '/').Trim().TrimStart('.', '/');
+        if (norm.Length == 0)
+        {
+            return false;
+        }
+
+        if (norm.StartsWith("docs/", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(norm, "docs", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!norm.Contains('/', StringComparison.Ordinal)
+            && norm.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static string ExtractPorcelainPath(string porcelainLine)
+    {
+        if (string.IsNullOrWhiteSpace(porcelainLine) || porcelainLine.Length < 4)
+        {
+            return string.Empty;
+        }
+
+        string path = porcelainLine[3..].Trim();
+        int arrow = path.IndexOf(" -> ", StringComparison.Ordinal);
+        if (arrow >= 0)
+        {
+            path = path[(arrow + 4)..].Trim();
+        }
+
+        return path.Trim('"');
+    }
+
     public static ShotPlan LoadPlan(string planPath, string[]? expectedLocales = null)
     {
         using var doc = StoreJson.Load(planPath, "Screenshot plan");

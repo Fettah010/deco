@@ -1,11 +1,11 @@
 namespace DevCli.Core;
 
-/// <summary>Single source of truth for tool identity, versions and contracts (v0.7.0).</summary>
+/// <summary>Single source of truth for tool identity, versions and contracts (v0.8.0).</summary>
 public static class CliConstants
 {
     public const string ToolName = "deco";
     public const string ToolTitle = "DevEcosystem Commander";
-    public const string Version = "0.7.0";
+    public const string Version = "0.8.0";
     public const string ManifestFileName = ".devcli.json";
 
     public static readonly string[] ValidVerbosity = ["quiet", "minimal", "normal", "detailed"];

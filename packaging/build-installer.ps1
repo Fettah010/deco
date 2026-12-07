@@ -107,7 +107,7 @@ try
     $exe = Join-Path $payloadDirectory 'deco.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Publish did not produce deco.exe.' }
 
-    $driverSource = Join-Path $repoRoot 'src\DevCli\bin\Release\net10.0\.playwright'
+    $driverSource = Join-Path $repoRoot 'src\DevCli\bin\Release\net11.0\.playwright'
     if (-not (Test-Path -LiteralPath $driverSource))
     {
         throw "Playwright driver files are missing: $driverSource"

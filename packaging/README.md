@@ -72,9 +72,9 @@ publisher.
 Requirements:
 
 - Windows 11 x64, version 24H2 (build 26100) or later, limited to releases
-  currently supported for .NET 10. See Microsoft's
+  currently supported for .NET 11. See Microsoft's
   [Windows support matrix](https://learn.microsoft.com/en-us/dotnet/core/install/windows).
-- .NET 10 SDK to publish the CLI and .NET 10 runtime to run the
+- .NET 11 SDK to publish the CLI and .NET 11 runtime to run the
   framework-dependent executable.
 - A successful solution build, including the Playwright driver files.
 
@@ -107,7 +107,7 @@ dotnet build DevCli.slnx -c Release
 dotnet test DevCli.slnx -c Release
 ```
 
-The build produces `src\DevCli\bin\Release\net10.0\deco.exe`; browser
+The build produces `src\DevCli\bin\Release\net11.0\deco.exe`; browser
 workflows also need the adjacent `.playwright` driver tree. A development
 alias or shim should target this build output rather than a packaged release.
 

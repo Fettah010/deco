@@ -61,11 +61,12 @@ substitute for owner approval.
 | `deco store plan` | Build an offline submission contract and payload files. |
 | `deco store pricing` | Read or set per-market submission pricing; never guess tier IDs or base-price decisions. |
 | `deco store portal-auth` | Start an explicit Partner Center sign-in flow and persist a local browser profile. |
-| `deco store portal` | Drive a checkpointed Partner Center workflow; review every proposed action. |
+| `deco store portal` | Drive a checkpointed Partner Center workflow (`--engine`, `--submission-id`, `--locales`, `--skip-matching-locales`, `--stop-before-submit`, `--auto-confirm`); review every proposed action. |
 | `deco store portal-price` | Diagnose by default; `--apply` changes and verifies draft pricing, and `--submit` submits it. |
+| `deco store inspect` | Read-only summary of the remote Partner Center submission draft (`--format json`, `--dry-run`) and diff against local `ListingSource` / screenshots. |
 | `deco store submit` | Create/upload/commit a Store submission through the API. |
 | `deco store cert-watch` | Read submission certification status; long waits should be handled outside an agent session. |
-| `deco release store` | Orchestrate release stages; use `--dry-run` and inspect stage-specific owner decisions. |
+| `deco release store` | Orchestrate release stages (`--check` for read-only pre-submit gate diagnostics; `--dry-run` to preview). |
 | `deco msstore configure` | Configure the Store Developer CLI from flags/environment; secrets are redacted. |
 | `deco msstore publish` | Publish using the Store Developer CLI; external Store state may change. |
 

@@ -1,11 +1,14 @@
 # Distribution, Installation, Updates, and UX Plan
 
 - **Prepared:** 2026-12-06
-- **Status:** the final v0.7.0 candidate passed install, first-use, and
-  uninstall smoke checks on Windows 11 Enterprise 24H2/build 26100, the
-  declared minimum, and was published at v0.7.0. The post-publication
-  updater acceptance passed; local WinGet manifest validation, install, and
-  upgrade passed. ID correlation and upstream acceptance remain pending.
+- **Status (reviewed 2026-12-07):** the final v0.7.0 candidate passed install,
+  first-use, and uninstall smoke checks on Windows 11 Enterprise 24H2/build
+  26100, the declared minimum, and was published at v0.7.0. The v0.7.0 plan
+  reports a completed post-publication update that installed and launched
+  v0.7.0; `CHANGELOG.md` says the harness did not record the final installed
+  version. Reconcile this evidence before treating the updater gate as settled.
+  Local WinGet manifest validation, install, and upgrade are reported as
+  passed; ID correlation and upstream acceptance remain pending.
 - **Product:** `deco` (DevEcosystem Commander), Windows CLI, source version `0.7.0`
 
 ## Executive recommendation
@@ -31,12 +34,15 @@ The v0.7.0 direct installer is the latest published release. The exact
 published asset passed install, first-use, PATH-preservation, and uninstall
 checks on Windows 11 Enterprise 24H2/build 26100, the declared minimum. The
 v0.7.0 WinGet manifests match the published asset; local validation and
-install/upgrade passed, and the v0.6.1-to-v0.7.0 updater check passed. The
-pre-submission package-ID lookup returned no match, so ID correlation and
-ID-based uninstall remain unverified. Draft upstream PR
+install/upgrade are reported as passed. The v0.7.0 plan records a completed
+v0.6.1-to-v0.7.0 update that installed and launched v0.7.0, while
+`CHANGELOG.md` says the harness did not record the final version; reconcile
+this evidence before treating the updater gate as settled. The pre-submission
+package-ID lookup returned no match, so ID correlation and ID-based uninstall
+remain unverified. Upstream PR
 [microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759)
-is awaiting review and acceptance; WinGet is not publicly available until its
-manifest is accepted and discoverable in the default source.
+is open and requires review as of 2026-12-07; WinGet is not publicly available
+until its manifest is accepted and discoverable in the default source.
 
 ## 0. Distribution contract
 
@@ -107,10 +113,10 @@ dependency compatibility, or measured size make it unsuitable.
 |---|---|---|
 | Application | `net10.0`, `AssemblyName=deco`, version `0.7.0`; Windows workflows and Playwright integrations. | Windows x64 only; the OS support statement follows Microsoft's current .NET 10 matrix. |
 | Local installer | `packaging/install.ps1` publishes from the repository, checks the .NET 10 runtime, then copies the executable and `.playwright` driver tree into `%LOCALAPPDATA%\Programs\deco`. | It is a maintainer/source-checkout installer, not yet a consumer installer; publishing also requires an SDK, which the current preflight does not state. |
-| WinGet | The three manifests under `packaging/winget/` target v0.7.0 and match the published installer URL and SHA-256. | Validation, local install, and upgrade pass; draft upstream PR #498759 is open; package-ID correlation, ID-based uninstall, and acceptance remain pending. |
+| WinGet | The three manifests under `packaging/winget/` target v0.7.0 and match the published installer URL and SHA-256. | Validation, local install, and upgrade are reported as passed; PR #498759 is open and requires review as of 2026-12-07; package-ID correlation, ID-based uninstall, and acceptance remain pending. |
 | NuGet tool | `PackAsTool=true`, `ToolCommandName=deco`, and package ID `DevEcosystem.Deco` are set. | Packaging support exists, but public publication and clean-machine install/update tests are not evidenced. |
 | CI/release | Least-privilege Windows workflows stage a tag-built candidate and separately promote the same validated artifact. | v0.7.0 was published from the exact successful tag-push candidate run. |
-| Docs | README and `packaging/README.md` document the direct v0.7.0 installer; WinGet and NuGet remain unpublished. | Install/first-use/uninstall and direct update pass on the declared Windows 11 minimum; WinGet validation/install/upgrade pass, while ID correlation and upstream acceptance remain pending. |
+| Docs | README and `packaging/README.md` document the direct v0.7.0 installer; WinGet and NuGet remain unpublished. | Install/first-use/uninstall pass on the declared Windows 11 minimum; the updater result needs evidence reconciliation; WinGet validation/install/upgrade are reported as passed, while ID correlation and upstream acceptance remain pending. |
 | Browser payload | The installer explicitly copies `src/DevCli/bin/Release/net10.0/.playwright`. Portal flows also rely on the installed Edge channel. | Release packaging must preserve the driver directory next to `deco.exe`; a ZIP containing only the EXE will break portal flows. |
 | Platform floor | Inno Setup and the v0.7.0 WinGet manifest use minimum Windows build 26100. | This maps to Windows 11 24H2; the exact build-26100 Sandbox install/uninstall check passed. |
 

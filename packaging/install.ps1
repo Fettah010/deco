@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Installs deco (DevEcosystem Commander) for the current user: publishes a
@@ -216,11 +216,11 @@ if ($Uninstall)
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $csproj = Join-Path $repoRoot 'src\DevCli\DevCli.csproj'
 
-# 0. Preflight: .NET 10 runtime (framework-dependent single file needs it).
-$runtime = (& dotnet --list-runtimes 2>$null | Where-Object { $_ -match 'Microsoft\.NETCore\.App 10\.' } | Select-Object -First 1)
+# 0. Preflight: .NET 11 runtime (framework-dependent single file needs it).
+$runtime = (& dotnet --list-runtimes 2>$null | Where-Object { $_ -match 'Microsoft\.NETCore\.App 11\.' } | Select-Object -First 1)
 if (-not $runtime)
 {
-    throw '.NET 10 runtime not found. Install it (winget install Microsoft.DotNet.Runtime.10) or publish self-contained instead.'
+    throw '.NET 11 runtime not found. Install it (winget install Microsoft.DotNet.Runtime.11) or publish self-contained instead.'
 }
 
 # 1. Publish single-file, framework-dependent win-x64.
@@ -229,7 +229,7 @@ if ($PSCmdlet.ShouldProcess($InstallDir, 'Install deco'))
 {
     # Single file, native libraries self-extract on first run: the install
     # dir holds exactly one file (deco.exe). Framework-dependent (needs the
-    # .NET 10 runtime, preflighted above) for small size + fast startup.
+    # .NET 11 runtime, preflighted above) for small size + fast startup.
     & dotnet publish $csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $publishDir --nologo -v minimal
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed (exit $LASTEXITCODE)." }
     $exe = Join-Path $publishDir 'deco.exe'
@@ -243,7 +243,7 @@ if ($PSCmdlet.ShouldProcess($InstallDir, 'Install deco'))
     # `.playwright` driver tree (node + protocol package) that CloakBrowser
     # and stock Playwright resolve beside the entry assembly. Without it,
     # every `store portal*` command fails with "Driver not found".
-    $driverSrc = Join-Path $repoRoot 'src\DevCli\bin\Release\net10.0\.playwright'
+    $driverSrc = Join-Path $repoRoot 'src\DevCli\bin\Release\net11.0\.playwright'
     if (-not (Test-Path -LiteralPath $driverSrc)) { throw "Playwright driver folder missing: $driverSrc (build first)." }
     $driverDst = Join-Path $InstallDir '.playwright'
     if (Test-Path -LiteralPath $driverDst) { Remove-Item -LiteralPath $driverDst -Recurse -Force }

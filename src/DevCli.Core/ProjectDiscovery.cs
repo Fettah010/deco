@@ -61,7 +61,8 @@ public static class ProjectDiscovery
             ResolveDir(repoRoot, manifest?.Paths?.StoreDir, "Releases", "Store"),
             ResolveDir(repoRoot, manifest?.Paths?.ListingSourceDir, "Store", "ListingSource"),
             BlankToNull(manifest?.Capture?.VmName),
-            BlankToNull(manifest?.Capture?.VmUser));
+            BlankToNull(manifest?.Capture?.VmUser),
+            BlankToNull(manifest?.DevStudio));
     }
 
     private static string ResolveDir(string repoRoot, string? configured, params string[] legacyParts)

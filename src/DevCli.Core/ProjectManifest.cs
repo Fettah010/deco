@@ -24,6 +24,9 @@ public sealed record ProjectManifest
     [JsonPropertyName("defaultPublisher")]
     public string? DefaultPublisher { get; init; }
 
+    [JsonPropertyName("devStudio")]
+    public string? DevStudio { get; init; }
+
     [JsonPropertyName("channels")]
     public string[] Channels { get; init; } = ["stable", "beta", "dev"];
 

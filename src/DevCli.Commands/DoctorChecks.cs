@@ -146,15 +146,15 @@ public static class DoctorChecks
         catch (Exception ex)
         {
             return new Check("dotnet-sdk", Fail, "dotnet not runnable: " + OneLine(ex.Message),
-                "Install the .NET 10 SDK (winget install Microsoft.DotNet.SDK.10).");
+                "Install the .NET 11 SDK (winget install Microsoft.DotNet.SDK.11).");
         }
 
         string hit = r.StdOut.Split('\n').Select(l => l.Trim())
-            .FirstOrDefault(l => l.StartsWith("10.", StringComparison.Ordinal)) ?? string.Empty;
+            .FirstOrDefault(l => l.StartsWith("11.", StringComparison.Ordinal) || l.StartsWith("10.", StringComparison.Ordinal)) ?? string.Empty;
         return r.ExitCode == 0 && hit.Length > 0
             ? new Check("dotnet-sdk", Pass, "SDK " + hit, string.Empty)
-            : new Check("dotnet-sdk", Fail, "No .NET 10 SDK in `dotnet --list-sdks`.",
-                "Install the .NET 10 SDK (winget install Microsoft.DotNet.SDK.10).");
+            : new Check("dotnet-sdk", Fail, "No .NET 11 (or 10) SDK in `dotnet --list-sdks`.",
+                "Install the .NET 11 SDK (winget install Microsoft.DotNet.SDK.11).");
     }
 
     public static async Task<Check> DotnetRuntimeAsync(
@@ -173,15 +173,16 @@ public static class DoctorChecks
         catch (Exception ex)
         {
             return new Check("dotnet-runtime", Fail, "dotnet not runnable: " + OneLine(ex.Message),
-                "Install the .NET 10 runtime (winget install Microsoft.DotNet.Runtime.10).");
+                "Install the .NET 11 runtime (winget install Microsoft.DotNet.Runtime.11).");
         }
 
         string hit = r.StdOut.Split('\n').Select(l => l.Trim())
-            .FirstOrDefault(l => l.StartsWith("Microsoft.NETCore.App 10.", StringComparison.Ordinal)) ?? string.Empty;
+            .FirstOrDefault(l => l.StartsWith("Microsoft.NETCore.App 11.", StringComparison.Ordinal)
+                || l.StartsWith("Microsoft.NETCore.App 10.", StringComparison.Ordinal)) ?? string.Empty;
         return r.ExitCode == 0 && hit.Length > 0
             ? new Check("dotnet-runtime", Pass, hit, string.Empty)
-            : new Check("dotnet-runtime", Fail, "No .NET 10 runtime in `dotnet --list-runtimes`.",
-                "Install the .NET 10 runtime (winget install Microsoft.DotNet.Runtime.10).");
+            : new Check("dotnet-runtime", Fail, "No .NET 11 (or 10) runtime in `dotnet --list-runtimes`.",
+                "Install the .NET 11 runtime (winget install Microsoft.DotNet.Runtime.11).");
     }
 
     public static async Task<Check> MsstoreCliAsync(

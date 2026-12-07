@@ -4,12 +4,10 @@ Guidance for AI agents working in this repo. Read first.
 
 ## What this is
 
-**`deco`** (DevEcosystem Commander), v0.4.0 — the single CLI that will replace
+**`deco`** (DevEcosystem Commander) — the single CLI that replaces
 ~199 `.ps1` files across Formixa / DevTem WinUI 3 / DevDesk.
-**v0.1.0 = the full plan implemented** (all command domains shipped, packaged).
-Ship patch versions (v0.1.x) for fixes; propose the next milestone in
-`docs/DEVCLI-PLAN.md` before adding command domains.
-`net10.0`, `System.CommandLine` + `Spectre.Console`, 0 warnings policy.
+All command domains are shipped; releases follow SemVer milestones (current baseline `v0.7.0`, targeting `v0.8.0`), with patch releases for targeted fixes. Propose the next milestone in `docs/DEVCLI-PLAN.md` (or a dedicated `docs/V*.md` plan) before adding command domains.
+`net11.0`, `System.CommandLine` + `Spectre.Console`, 0 warnings policy.
 
 ## Commands
 

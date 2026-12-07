@@ -66,48 +66,52 @@ public static class PortalDriver
 
     public static async Task<Session> LaunchAsync(
         string profileDir, bool headed, bool trace, Action<string>? log = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string engine = "auto")
     {
+        PortalSession.BrowserEngine selectedEngine = PortalSession.ParseEngine(engine);
         Directory.CreateDirectory(profileDir);
         string tracePath = Path.Combine(Path.GetTempPath(), $"portal-trace-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.zip");
 
         // Engine 1: CloakBrowser stealth persistent context.
-        try
+        if (selectedEngine is PortalSession.BrowserEngine.Auto or PortalSession.BrowserEngine.Cloak)
         {
-            var handle = await CloakLauncher.LaunchPersistentContextAsync(
-                profileDir,
-                new LaunchContextOptions { Headless = !headed, Humanize = true });
-            IBrowserContext cloakCtx = handle.Context;
-            if (trace)
+            try
             {
-                await cloakCtx.Tracing.StartAsync(new TracingStartOptions
+                var handle = await CloakLauncher.LaunchPersistentContextAsync(
+                    profileDir,
+                    new LaunchContextOptions { Headless = !headed, Humanize = true });
+                IBrowserContext cloakCtx = handle.Context;
+                if (trace)
                 {
-                    Screenshots = true,
-                    Snapshots = true,
-                });
-            }
-
-            IPage cloakPage = await cloakCtx.NewPageAsync();
-            log?.Invoke("  engine: cloak (stealth)");
-            return new Session(cloakPage, async () =>
-            {
-                try
-                {
-                    if (trace)
+                    await cloakCtx.Tracing.StartAsync(new TracingStartOptions
                     {
-                        await cloakCtx.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
-                    }
-                }
-                catch
-                {
+                        Screenshots = true,
+                        Snapshots = true,
+                    });
                 }
 
-                await handle.CloseAsync();
-            }, "cloak", tracePath);
-        }
-        catch (Exception ex)
-        {
-            log?.Invoke($"  cloak unavailable ({ex.Message}); falling back to msedge channel.");
+                IPage cloakPage = await cloakCtx.NewPageAsync();
+                log?.Invoke("  engine: cloak (stealth)");
+                return new Session(cloakPage, async () =>
+                {
+                    try
+                    {
+                        if (trace)
+                        {
+                            await cloakCtx.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    await handle.CloseAsync();
+                }, "cloak", tracePath);
+            }
+            catch (Exception ex) when (selectedEngine == PortalSession.BrowserEngine.Auto)
+            {
+                log?.Invoke($"  cloak unavailable ({ex.Message}); falling back to msedge channel.");
+            }
         }
 
         // Engine 2: stock Playwright, installed Edge channel (no downloads).
@@ -150,15 +154,16 @@ public static class PortalDriver
 
     /// <summary>
     /// Confirmation gate before every irreversible step. Auto-confirm covers
-    /// all but the final review (which always prompts in an interactive
-    /// console, like the mjs).
+    /// all checkpoints, including the final review (pair with --stop-before-submit
+    /// when you want a pre-submit review without submitting).
     /// </summary>
     public static void Checkpoint(string label, string detail, bool autoConfirm, bool final = false)
     {
+        _ = final;
         Console.WriteLine(string.Empty);
         Console.WriteLine($"CHECKPOINT: {label}");
         Console.WriteLine(detail);
-        if (autoConfirm && !final)
+        if (autoConfirm)
         {
             Console.WriteLine("(auto-confirmed)");
             return;
@@ -439,10 +444,11 @@ public static class PortalDriver
 
     /// <summary>Headless session needs login: pop ONE headed window, then hand back to headless.</summary>
     public static async Task<(IPage Page, Func<Task> Close)> LoginAssistAsync(
-        Func<Task> closeCurrent, string profileDir, int timeoutSec, Action<string>? log = null)
+        Func<Task> closeCurrent, string profileDir, int timeoutSec, Action<string>? log = null,
+        string engine = "auto")
     {
         await closeCurrent();
-        Session headed = await LaunchAsync(profileDir, headed: true, trace: false, log);
+        Session headed = await LaunchAsync(profileDir, headed: true, trace: false, log, engine: engine);
         try
         {
             await headed.Page.GotoAsync(PortalSession.DashboardUrl,
@@ -464,7 +470,7 @@ public static class PortalDriver
                 Core.ExitCodes.UsageOrAuthNeeded);
         }
 
-        Session headless = await LaunchAsync(profileDir, headed: false, trace: true, log);
+        Session headless = await LaunchAsync(profileDir, headed: false, trace: true, log, engine: engine);
         try
         {
             await headless.Page.GotoAsync(PortalSession.DashboardUrl,
@@ -499,6 +505,8 @@ public static class PortalDriver
             Write(label, "start");
             Console.WriteLine($"[{_step}/{_total}] {label}");
         }
+
+        public void SubStep(string label, string state = "item") => Write(label, state);
 
         public void Done() => Write(string.Empty, "done");
 

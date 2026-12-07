@@ -15,6 +15,32 @@ public static class PortalSession
 {
     public const string DashboardUrl = "https://partner.microsoft.com/dashboard";
 
+    public enum BrowserEngine
+    {
+        Auto,
+        Cloak,
+        Edge,
+    }
+
+    public static BrowserEngine ParseEngine(string? engine)
+    {
+        if (string.IsNullOrWhiteSpace(engine))
+        {
+            return BrowserEngine.Auto;
+        }
+
+        return engine.Trim().ToLowerInvariant() switch
+        {
+            "auto" => BrowserEngine.Auto,
+            "cloak" => BrowserEngine.Cloak,
+            "edge" or "msedge" => BrowserEngine.Edge,
+            _ => throw new Core.DecoException(
+                $"Invalid --engine '{engine}'. Expected auto, cloak, or edge.",
+                "portal-engine",
+                Core.ExitCodes.UsageOrAuthNeeded),
+        };
+    }
+
     public static string DefaultProfileDir(string appId) => Core.CliPaths.DefaultPortalProfileDir(appId);
 
     /// <summary>Login classifier (port of the portal-auth.ps1 URL/title gate). Pure and tested.</summary>
@@ -144,25 +170,30 @@ public static class PortalSession
         bool headed,
         int timeoutSec,
         Action<string>? log = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string engine = "auto")
     {
+        BrowserEngine selectedEngine = ParseEngine(engine);
         Directory.CreateDirectory(profileDir);
 
         // Engine 1: CloakBrowser stealth persistent context.
-        try
+        if (selectedEngine is BrowserEngine.Auto or BrowserEngine.Cloak)
         {
-            await using var cloak = await CloakLauncher.LaunchPersistentContextAsync(
-                profileDir,
-                new LaunchContextOptions { Headless = !headed, Humanize = true });
-            return await PollLoginAsync(cloak.Context, "cloak", profileDir, headed, timeoutSec, log, ct);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            log?.Invoke($"CloakBrowser unavailable ({ex.Message}); falling back to msedge channel.");
+            try
+            {
+                await using var cloak = await CloakLauncher.LaunchPersistentContextAsync(
+                    profileDir,
+                    new LaunchContextOptions { Headless = !headed, Humanize = true });
+                return await PollLoginAsync(cloak.Context, "cloak", profileDir, headed, timeoutSec, log, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (selectedEngine == BrowserEngine.Auto)
+            {
+                log?.Invoke($"CloakBrowser unavailable ({ex.Message}); falling back to msedge channel.");
+            }
         }
 
         // Engine 2: stock Playwright, installed Edge channel (no downloads).
