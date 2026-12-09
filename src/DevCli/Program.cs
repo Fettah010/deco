@@ -1694,6 +1694,21 @@ static partial class Program
         return true;
     }
 
+    /// <summary>
+    /// Handler guard replacing the repeated ValidateGlobals block: prints the
+    /// error and returns the usage exit code when globals are invalid, else null.
+    /// </summary>
+    private static int? InvalidGlobalsExit(string verbosity, string format)
+    {
+        if (ValidateGlobals(verbosity, format, out string error))
+        {
+            return null;
+        }
+
+        Console.Error.WriteLine(error);
+        return ExitCodes.UsageOrAuthNeeded;
+    }
+
     private static void EmitJson(object payload) =>
         Console.WriteLine(JsonSerializer.Serialize(payload, JsonOptions));
 
@@ -1714,11 +1729,7 @@ static partial class Program
 
     private static int RunInfo(string? project, string verbosity, string format, bool noAnsi)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         verbosity = verbosity.Trim().ToLowerInvariant();
         format = format.Trim().ToLowerInvariant();

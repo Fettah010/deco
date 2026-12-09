@@ -16,11 +16,7 @@ static partial class Program
         string tenantId, string sellerId, string clientId, string clientSecret,
         string certThumbprint, string certFilePath, string certPassword, bool verify, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         MsstoreConfig.Credentials creds = MsstoreConfig.Resolve(
@@ -130,11 +126,7 @@ static partial class Program
         bool allowMigration, int uploadTimeoutSec, bool noCommit, bool wait,
         bool statusOnly, bool deleteDraft, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (string.IsNullOrWhiteSpace(appId))
         {

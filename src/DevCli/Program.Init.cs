@@ -8,11 +8,7 @@ static partial class Program
         string appId, string storeId, string csproj, string localesCsv,
         string vmName, string vmUser, bool interactive, bool force, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         TextWriter output = format == "json" ? Console.Error : Console.Out;

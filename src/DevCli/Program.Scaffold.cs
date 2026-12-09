@@ -15,11 +15,7 @@ static partial class Program
     private static int RunScaffoldListing(string? project, string verbosity, string format, bool noAnsi,
         string output, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -101,11 +97,7 @@ static partial class Program
     private static int RunScaffoldProtocol(string? project, string verbosity, string format, bool noAnsi,
         string scheme, string exe, bool unregister, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -261,11 +253,7 @@ static partial class Program
     private static int RunScaffoldIcon(string? project, string verbosity, string format, bool noAnsi,
         string source, string assetsDir, int padding, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -349,11 +337,7 @@ static partial class Program
     private static int RunScaffoldShortcut(string? project, string verbosity, string format, bool noAnsi,
         string name, string exe, string devScript, string outputDir, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -484,11 +468,7 @@ static partial class Program
     private static int RunScaffoldSplash(string? project, string verbosity, string format, bool noAnsi,
         string version, string channel, double sizeMB, string output, string logo, bool statik, string theme, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 

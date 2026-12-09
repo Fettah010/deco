@@ -368,11 +368,7 @@ static partial class Program
         string version, string vm, string user, string password, bool preflightOnly, bool noClean,
         bool noReboot, int syncMin, int buildMin, int captureMin, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (syncMin <= 0)
         {

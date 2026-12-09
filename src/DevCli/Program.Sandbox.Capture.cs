@@ -10,11 +10,7 @@ static partial class Program
         int timeoutMin, bool preflightOnly, bool selfTest, bool dryRun, string depsDir,
         bool detach, string runId, bool foreground, bool vgpu, int retries)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (timeoutMin <= 0)

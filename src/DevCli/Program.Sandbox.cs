@@ -8,11 +8,7 @@ static partial class Program
     private static int RunSandboxProvision(string? project, string verbosity, string format, bool noAnsi,
         string flaUIVersion, string depsDir, bool force, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(flaUIVersion))
@@ -73,11 +69,7 @@ static partial class Program
         string app, string appArgs, bool tree, int memoryMb, bool noNetwork,
         int timeoutMin, bool vgpu, bool dryRun, string depsDir)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (timeoutMin <= 0)
@@ -407,11 +399,7 @@ static partial class Program
 
     private static int RunSandboxKill(string verbosity, string format, bool noAnsi)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         IProcessRunner runner = new ProcessRunner();
@@ -432,11 +420,7 @@ static partial class Program
 
     private static int RunSandboxStatus(string verbosity, string format, bool noAnsi, string run)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         string? stage = SandboxRuns.FindRun(Path.GetTempPath(), run);

@@ -15,11 +15,7 @@ static partial class Program
     private static int RunPortalAuth(string? project, string verbosity, string format, bool noAnsi,
         string profileDir, bool logout, bool dryRun, int loginTimeoutSec)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (loginTimeoutSec <= 0)
         {
@@ -118,11 +114,7 @@ static partial class Program
         string engine, string submissionId, string localesCsv, bool stopBeforeSubmit, bool skipMatchingLocales,
         bool dryRun, bool selfTest)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (selfTest)
         {
@@ -353,11 +345,7 @@ static partial class Program
     private static int RunPortalSetup(string? project, string verbosity, string format, bool noAnsi,
         string profileDir, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         ProjectContext ctx;
@@ -437,11 +425,7 @@ static partial class Program
         bool apply, bool submit, bool allowFree, bool autoConfirm, bool headed, bool noLoginAssist,
         int loginTimeoutSec, string runDir, string engine, bool dryRun, bool selfTest)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (selfTest)
         {

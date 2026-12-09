@@ -15,11 +15,7 @@ static partial class Program
     private static int RunStorePricing(string verbosity, string format, bool noAnsi,
         string appId, string[] sets, string baseTier, bool allowMigration, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(appId))
@@ -152,11 +148,7 @@ static partial class Program
     private static int RunStoreInspect(string? project, string verbosity, string format, bool noAnsi,
         string storeId, string version, string listingSource, string shotsDir, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         ProjectContext ctx;

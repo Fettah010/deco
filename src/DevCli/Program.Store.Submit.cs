@@ -16,11 +16,7 @@ static partial class Program
         string msixUpload, string appId, string tenantId, string clientId, string clientSecret,
         string publishMode, string certNotes, bool wait, int pollTimeoutSec, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (publishMode != "Immediate" && publishMode != "Manual")
@@ -169,11 +165,7 @@ static partial class Program
         string appId, int timeoutMin, int intervalMin, bool once, bool notify,
         bool registerTask, bool unregisterTask, bool noCache, bool list, bool all, string notifyTopic = "")
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 

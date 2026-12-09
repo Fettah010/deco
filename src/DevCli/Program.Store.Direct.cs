@@ -16,11 +16,7 @@ static partial class Program
         string storeId, string submissionId, string currency, string price,
         bool submit, bool allowFree, string engine, bool headed, bool noLoginAssist, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (!dryRun && Environment.UserInteractive && (string.IsNullOrWhiteSpace(currency) || string.IsNullOrWhiteSpace(price)))
@@ -62,11 +58,7 @@ static partial class Program
         string folder, string storeId, string submissionId, string localesCsv,
         string engine, bool headed, bool noLoginAssist, int loginTimeoutSec, string progressFile, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (loginTimeoutSec <= 0)
@@ -173,11 +165,7 @@ static partial class Program
         string listingSource, string version, string engine, bool headed, bool noLoginAssist,
         int loginTimeoutSec, string progressFile, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (loginTimeoutSec <= 0)

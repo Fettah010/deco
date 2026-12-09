@@ -21,11 +21,7 @@ static partial class Program
         int buildTimeoutSec, int pollTimeoutSec, int wackTimeoutSec, string[] stageFilter, bool listStages,
         bool check)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         if (listStages)
         {

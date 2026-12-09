@@ -135,11 +135,7 @@ static partial class Program
     private static int RunVmCredential(string? project, string verbosity, string format, bool noAnsi,
         string vm, string user, string password, string storeDir, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         ProjectContext ctx;
         try
@@ -199,11 +195,7 @@ static partial class Program
     private static int RunVmResetPassword(string? project, string verbosity, string format, bool noAnsi,
         string vm, string user, string current, string next, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         ProjectContext ctx;
         try

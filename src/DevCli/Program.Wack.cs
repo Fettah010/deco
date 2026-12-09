@@ -64,11 +64,7 @@ static partial class Program
     private static int RunWack(string? project, string verbosity, string format, bool noAnsi,
         string package, string report, bool elevate, bool parseOnly, int timeoutSec, bool dryRun, string failurePolicy)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (timeoutSec <= 0)

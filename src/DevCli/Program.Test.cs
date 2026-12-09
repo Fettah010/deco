@@ -15,11 +15,7 @@ static partial class Program
     private static int RunTestParity(string verbosity, string format, bool noAnsi,
         string appRoot, string templateRoot, string[] excludes, string[] renames, string? project)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -127,11 +123,7 @@ static partial class Program
 
     private static int RunTestPipeline(string? project, string verbosity, string format, bool noAnsi, bool skipTests)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 

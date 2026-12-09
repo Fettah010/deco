@@ -64,11 +64,7 @@ static partial class Program
         bool appInstaller, string installUrl, int hours, bool storeUpload,
         string[] require, bool validate, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         try
@@ -642,11 +638,7 @@ static partial class Program
         string version, string channel, string runtime, string releaseNotes,
         bool skipBuild, bool download, bool publish, bool preRelease, string tag, string repo, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(version))
@@ -803,11 +795,7 @@ static partial class Program
         string channel, string tag, string title, string repo, string dir, string[] files,
         string notesFile, bool publish, bool preRelease, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -923,11 +911,7 @@ static partial class Program
     private static int RunSmoke(string? project, string verbosity, string format, bool noAnsi,
         string runtime, string baseVersion, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 

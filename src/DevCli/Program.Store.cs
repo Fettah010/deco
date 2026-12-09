@@ -189,11 +189,7 @@ static partial class Program
     private static int RunStoreListings(string? project, string verbosity, string format, bool noAnsi,
         string source, string version, string[] locales, bool preview, bool requireApproval, bool grammarCheck = false)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -341,11 +337,7 @@ static partial class Program
         string candidate, string version, string configuration, string[] locales,
         bool requireApproval, bool newManifest)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (configuration != "Debug" && configuration != "Release")
@@ -419,11 +411,7 @@ static partial class Program
     private static int RunStoreApprove(string? project, string verbosity, string format, bool noAnsi,
         string reviewer, string candidate, string version, string configuration, string[] locales)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(reviewer))
@@ -492,11 +480,7 @@ static partial class Program
         string releaseManifest, string output, string candidate, string listingVersion,
         string wackStatus, string wackReason, string uiStatus, string uiReason, bool clean, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -635,11 +619,7 @@ static partial class Program
     private static int RunStoreReview(string? project, string verbosity, string format, bool noAnsi,
         string version, string candidate)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
 
@@ -691,11 +671,7 @@ static partial class Program
         string snapshot, string bundlePath, string candidate, string version,
         string configuration, string[] locales, bool dryRun)
     {
-        if (!ValidateGlobals(verbosity, format, out string globalError))
-        {
-            Console.Error.WriteLine(globalError);
-            return ExitCodes.UsageOrAuthNeeded;
-        }
+        if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
         format = format.Trim().ToLowerInvariant();
         try
