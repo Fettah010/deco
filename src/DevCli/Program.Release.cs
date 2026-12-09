@@ -1102,6 +1102,34 @@ static partial class Program
             }
         }
 
+        // 7. OSV.dev NuGet vulnerability scan
+        var nugetPkgs = SupplyChainAudit.DiscoverNuGetPackages(ctx.RepoRoot);
+        if (dryRun || nugetPkgs.Count == 0)
+        {
+            gates.Add(new ReleaseGateCheck("osv-vulnerabilities", "skip",
+                dryRun ? "dry-run" : "no NuGet packages discovered"));
+        }
+        else
+        {
+            try
+            {
+                var vulns = new SupplyChainClient().CheckVulnerabilitiesAsync(nugetPkgs).GetAwaiter().GetResult();
+                if (vulns.Count == 0)
+                {
+                    gates.Add(new ReleaseGateCheck("osv-vulnerabilities", "pass", $"{nugetPkgs.Count} package(s) clean"));
+                }
+                else
+                {
+                    gates.Add(new ReleaseGateCheck("osv-vulnerabilities", "fail",
+                        $"{vulns.Count} vulnerability(ies): {string.Join(", ", vulns.Take(3).Select(v => $"{v.PackageName}@{v.InstalledVersion} ({v.Id})"))}"));
+                }
+            }
+            catch (Exception ex)
+            {
+                gates.Add(new ReleaseGateCheck("osv-vulnerabilities", "warn", $"OSV.dev unavailable: {ex.Message}"));
+            }
+        }
+
         bool allOk = gates.All(g => g.Status != "fail");
         if (format == "json")
         {

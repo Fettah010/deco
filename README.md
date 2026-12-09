@@ -27,8 +27,41 @@ Microsoft remains responsible for certification and publication.
 | Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
 | Submit and monitor | `store inspect`, `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Inspect remote Store drafts, run staged Store workflows, keep evidence, and monitor certification. |
 | Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check and apply direct-installer updates, manage versions, generate project assets, and use supporting integrations. |
+| Interactive shell | `ui` | Open a keyboard-first full-screen browser for every command, with live output and local history. |
 
 Run `deco <command> --help` for the complete options and examples.
+
+## Interactive TUI
+
+`deco ui` opens a full-screen terminal UI over the same CLI (it is a
+presentation layer, not a second command engine):
+
+```powershell
+deco ui                              # dashboard for the discovered project
+deco ui --project D:\Code\MyApp      # start with a specific repo
+```
+
+- **Ctrl+K** (or `/`) opens the command palette: type a command, see live suggestions
+  (then that command's options when you type `--`), and read the risk badge
+  before running it.
+- **Ctrl+P** switches project, **Ctrl+R** refreshes the current screen,
+  **Ctrl+H** opens history, **F1** shows keys, **Ctrl+Q** quits. Sections are
+  Dashboard, Projects, Health, Build, VM & Sandbox, Store, Release, History and
+  Settings; below 74 columns the nav pane collapses and **1**–**9** switch
+  sections.
+- Child commands stream stdout/stderr into the output window through
+  `--format table --no-ansi`, so JSON or ANSI escapes can never corrupt the
+  view. Mutating commands ask first, and cancelling a run is reported as
+  **interrupted, not rolled back**.
+- Commands that need a browser sign-in, a password prompt, or the terminal
+  itself (for example `store price`, `store portal-auth`, `msstore configure`,
+  `update`, `mcp`) are refused with a note to run them in your own terminal.
+- History and preferences live under `%LocalAppData%\deco\tui`; they are
+  bounded, redacted on write, and never contain secrets or command output
+  beyond what the log file you explicitly save shows.
+
+`deco ui` refuses to start when stdin or stdout is redirected, so scripts and
+CI keep using the regular commands. Bare `deco` is unchanged.
 
 ## Requirements
 
@@ -219,6 +252,7 @@ environment variables or explicit inputs; `deco` does not print secret values.
 | [Store release walkthrough](docs/STORE-RELEASE-WALKTHROUGH.md) | Separate local preparation from Partner Center owner decisions and tester distribution. |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Map common problems to scoped diagnostics and safe next steps. |
 | [Command reference](docs/COMMANDS.md) | Summarize command purpose and side effects; use executable help for exact options. |
+| [TUI implementation notes](docs/DECO-TUI-IMPLEMENTATION.md) | Interactive shell design, Terminal.Gui v2 rules, screens, and as-built status. |
 | [Roadmap](docs/DEVCLI-PLAN.md) | Project plan, milestones, and verification log. |
 | [Distribution plan](docs/DISTRIBUTION-AND-INSTALLATION-PLAN.md) | Research and phases for public installation, updates, and onboarding. |
 | [Cutover guide](docs/CUTOVER.md) | Migrate a script-based repository to `deco`. |

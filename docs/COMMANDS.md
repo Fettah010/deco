@@ -15,6 +15,32 @@ options, defaults, and exact side effects. `--dry-run` is available on
 mutating commands where shown by help. A dry-run is a preview, not a
 substitute for owner approval.
 
+## Interactive shell
+
+| Command | Purpose and effects |
+|---|---|
+| `deco ui` | Open the full-screen TUI (Terminal.Gui v2) for the discovered project: dashboard, command palette, live output, and local history. |
+| `deco ui --project PATH` | Same, with an explicit repo folder or `.csproj`, without touching your saved recent list first. |
+
+`deco ui` is a presentation layer over the same commands, never a second
+command engine: its command list is a live snapshot of this tree, and it runs
+each action as a child `deco` process. Notes:
+
+- Requires an interactive terminal; it refuses to start when stdin or stdout is
+  redirected, and restores the console on exit or failure.
+- Keys: **Ctrl+K** palette, **Ctrl+P** project, **Ctrl+R** refresh, **Ctrl+H**
+  history, **F1** help, **Ctrl+Q** quit; **1**–**9** switch sections when the
+  terminal is narrower than 74 columns.
+- Child output is forced to `--format table --no-ansi` with the TUI's project
+  and verbosity, so machine formats never leak into the log view.
+- Mutating commands show their risk and require confirmation; cancelling is
+  reported as interrupted, never as a rollback.
+- Commands needing a browser sign-in, a password prompt, or exclusive terminal
+  use (`store price`, `store portal-auth`, `msstore configure`, `update`, `mcp`)
+  are refused with a pointer back to your own terminal.
+- History and preferences are local to `%LocalAppData%\deco\tui`, bounded, and
+  redacted before writing. No secret is stored or echoed.
+
 ## Project setup and diagnostics
 
 | Command | Purpose and effects |

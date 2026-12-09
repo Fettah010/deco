@@ -29,7 +29,39 @@ public static class PortalSubmission
             $"{ProductBase}/{storeId}/submissions/{submissionId}/listings";
     }
 
-    public sealed record LocaleText(string Tag, string Description, string Notes);
+    public sealed record LocaleText(
+        string Tag,
+        string Description,
+        string Notes,
+        string? Name = null,
+        string? ShortDescription = null,
+        IReadOnlyList<string>? Features = null,
+        string? DevStudio = null);
+
+    public sealed record DirectShotsPlan(
+        string StoreId,
+        string SubmissionId,
+        Dictionary<string, List<string>> ShotsByLocale,
+        string ProfileDir,
+        bool Headed,
+        bool NoLoginAssist,
+        int LoginTimeoutSec,
+        string ProgressFile,
+        Site SiteConfig,
+        string Engine = "auto");
+
+    public sealed record DirectListingPlan(
+        string StoreId,
+        string SubmissionId,
+        Dictionary<string, LocaleText> LocaleContent,
+        string ProfileDir,
+        bool Headed,
+        bool NoLoginAssist,
+        int LoginTimeoutSec,
+        string ProgressFile,
+        Site SiteConfig,
+        string Engine = "auto",
+        string? DevStudio = null);
 
     public sealed record ApiListingDetails(
         string Desc,
@@ -205,6 +237,48 @@ public static class PortalSubmission
         }
 
         return string.Empty;
+    }
+
+    public static string? ExtractPendingSubmissionId(string submissionJson)
+    {
+        if (string.IsNullOrWhiteSpace(submissionJson))
+        {
+            return null;
+        }
+
+        using var doc = JsonDocument.Parse(submissionJson);
+        JsonElement root = doc.RootElement;
+        string? id = root.TryGetProperty("id", out var idEl) ? idEl.GetString()
+            : root.TryGetProperty("Id", out var idEl2) ? idEl2.GetString() : null;
+        return string.IsNullOrWhiteSpace(id) ? null : id.Trim();
+    }
+
+    public static async Task<string> ResolvePendingSubmissionIdAsync(
+        Core.IProcessRunner runner, string msstoreExe, string storeId)
+    {
+        ProcessResult r = await runner.RunAsync(msstoreExe,
+            ["submission", "get", storeId, "--output-stream", "stderr"],
+            timeout: TimeSpan.FromSeconds(120));
+        string raw = r.StdOut + "\n" + r.StdErr;
+        int openAt = raw.IndexOf('{');
+        int closeAt = raw.LastIndexOf('}');
+        if (r.ExitCode != 0 || openAt < 0 || closeAt <= openAt)
+        {
+            throw new Core.DecoException(
+                $"Could not auto-discover pending submission ID for {storeId}.",
+                "store-inspect-failed");
+        }
+
+        string json = raw.Substring(openAt, closeAt - openAt + 1);
+        string? id = ExtractPendingSubmissionId(json);
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            throw new Core.DecoException(
+                $"No pending submission ID found for {storeId}. Start an update in Partner Center or pass --submission-id.",
+                "portal-options");
+        }
+
+        return id;
     }
 
     public static async Task<string> ApiListingSnapshotAsync(
@@ -400,27 +474,11 @@ public static class PortalSubmission
             page = session.Page;
             close = session.Close;
 
-            // 1. login (headless-first + assist).
+            // 1. login (headless-first + smart assist).
             progress.Step("login");
-            log?.Invoke("  quick session check (headless, ~75s) — the login window opens right after if needed...");
-            await page.GotoAsync(plan.SiteConfig.Dashboard, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-            bool ok = await PortalDriver.WaitForLoginAsync(page, 75,
-                (n, left, url) => log?.Invoke($"  waiting for login... ({n}x, {left}s left, at {url[..Math.Min(url.Length, 90)]})"));
-            if (!ok && !plan.Headed && !plan.NoLoginAssist && Environment.UserInteractive)
-            {
-                log?.Invoke("  headless session is not logged in: popping ONE visible window for sign-in...");
-                (page, close) = await PortalDriver.LoginAssistAsync(close,
-                    plan.ProfileDir, plan.LoginTimeoutSec, log, plan.Engine);
-                ok = await PortalDriver.WaitForLoginAsync(page, 75, null);
-            }
-
-            if (!ok)
-            {
-                throw new Core.DecoException(
-                    "Login still needed (non-interactive run, or the assist window timed out).",
-                    "portal-login-needed",
-                    Core.ExitCodes.UsageOrAuthNeeded);
-            }
+            (page, close) = await PortalDriver.EnsureAuthenticatedAsync(
+                page, close, plan.ProfileDir, plan.Headed, plan.NoLoginAssist,
+                plan.LoginTimeoutSec, plan.Engine, plan.SiteConfig.Dashboard, log);
 
             StepDone("login-ok");
 
@@ -1030,21 +1088,297 @@ public static class PortalSubmission
             throw new Core.DecoException($"Listing editor form not found for {tag}.", "portal-listings");
         }
 
-        await desc.FillAsync(content.Description);
-        if (notes is not null)
+        if (!string.IsNullOrWhiteSpace(content.Description))
+        {
+            await desc.FillAsync(content.Description);
+        }
+
+        if (notes is not null && !string.IsNullOrWhiteSpace(content.Notes))
         {
             await notes.FillAsync(content.Notes);
         }
 
-        if (!string.IsNullOrWhiteSpace(plan.DevStudio))
+        if (!string.IsNullOrWhiteSpace(content.Name))
         {
-            await RestoreDevStudioAsync(page, plan.DevStudio, log);
+            await FillFieldBySelectorsAsync(page, content.Name, "product name", log,
+                ["#title", "input[name*=\"title\" i]", "input[id*=\"productName\" i]"],
+                "product name|app name|title");
+        }
+
+        if (!string.IsNullOrWhiteSpace(content.ShortDescription))
+        {
+            await FillFieldBySelectorsAsync(page, content.ShortDescription, "short description", log,
+                ["#shortDescription", "textarea[name*=\"shortDescription\" i]", "input[name*=\"shortDescription\" i]"],
+                "short description");
+        }
+
+        if (content.Features is { Count: > 0 })
+        {
+            await FillFeaturesAsync(page, content.Features, log);
+        }
+
+        string? devStudio = !string.IsNullOrWhiteSpace(content.DevStudio) ? content.DevStudio : plan.DevStudio;
+        if (!string.IsNullOrWhiteSpace(devStudio))
+        {
+            await RestoreDevStudioAsync(page, devStudio, log);
         }
 
         await PortalDriver.ClickStepAsync(page, $"save the {tag} listing editor",
             page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { NameRegex = new Regex("^save$", RegexOptions.IgnoreCase) }));
         progress.SubStep($"listing:{tag}", "saved");
-        log?.Invoke($"  {tag}: pasted description ({content.Description.Length} chars) + notes, saved");
+        log?.Invoke($"  {tag}: listing fields updated and saved");
+    }
+
+    internal static async Task FillFieldBySelectorsAsync(
+        IPage page, string value, string fieldLabel, Action<string>? log,
+        string[] cssSelectors, string ariaLabelPattern)
+    {
+        foreach (var frame in page.Frames)
+        {
+            try
+            {
+                foreach (string sel in cssSelectors)
+                {
+                    ILocator loc = frame.Locator(sel);
+                    if (await loc.CountAsync() > 0 && await loc.First.IsVisibleAsync())
+                    {
+                        await loc.First.FillAsync(value.Trim());
+                        log?.Invoke($"  filled {fieldLabel} ({value.Trim().Length} chars)");
+                        return;
+                    }
+                }
+
+                ILocator byLabel = frame.GetByLabel(new Regex(ariaLabelPattern, RegexOptions.IgnoreCase));
+                if (await byLabel.CountAsync() > 0 && await byLabel.First.IsVisibleAsync())
+                {
+                    await byLabel.First.FillAsync(value.Trim());
+                    log?.Invoke($"  filled {fieldLabel} ({value.Trim().Length} chars)");
+                    return;
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    internal static async Task FillFeaturesAsync(IPage page, IReadOnlyList<string> features, Action<string>? log)
+    {
+        var items = features.Where(f => !string.IsNullOrWhiteSpace(f)).Take(20).ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var frame in page.Frames)
+        {
+            try
+            {
+                ILocator inputs = frame.Locator("input[id^=\"feature\"], input[name*=\"feature\" i], input[aria-label*=\"feature\" i]");
+                int existing = await inputs.CountAsync();
+                if (existing == 0)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (i >= await inputs.CountAsync())
+                    {
+                        ILocator addBtn = frame.GetByRole(AriaRole.Button,
+                            new FrameGetByRoleOptions { NameRegex = new Regex("add feature|\\+ add", RegexOptions.IgnoreCase) });
+                        if (await addBtn.CountAsync() > 0 && await addBtn.First.IsVisibleAsync())
+                        {
+                            await addBtn.First.ClickAsync(new LocatorClickOptions { Timeout = 5000 });
+                            await Task.Delay(300);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
+
+                    if (i < await inputs.CountAsync())
+                    {
+                        await inputs.Nth(i).FillAsync(items[i].Trim());
+                    }
+                }
+
+                log?.Invoke($"  filled {Math.Min(items.Count, await inputs.CountAsync())} product feature(s)");
+                return;
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    public static async Task<RunResult> RunUploadShotsAsync(
+        DirectShotsPlan plan, Action<string>? log = null, CancellationToken ct = default)
+    {
+        PortalDriver.PruneArtifacts();
+        var progress = new PortalDriver.Progress(4, plan.ProgressFile);
+        var steps = new List<string>();
+        PortalDriver.Session? session = null;
+        IPage page;
+        Func<Task> close;
+        try
+        {
+            progress.Step("launch browser");
+            session = await PortalDriver.LaunchAsync(plan.ProfileDir, plan.Headed, trace: true, log, ct, plan.Engine);
+            page = session.Page;
+            close = session.Close;
+            progress.Done();
+            steps.Add("browser-ready");
+
+            progress.Step("authenticate");
+            (page, close) = await PortalDriver.EnsureAuthenticatedAsync(
+                page, close, plan.ProfileDir, plan.Headed, plan.NoLoginAssist,
+                plan.LoginTimeoutSec, plan.Engine, plan.SiteConfig.Listings(plan.StoreId, plan.SubmissionId), log);
+            progress.Done();
+            steps.Add("login-ok");
+
+            progress.Step("open submission listings");
+            string listingsUrl = plan.SiteConfig.Listings(plan.StoreId, plan.SubmissionId);
+            await GotoNetworkIdleAsync(page, listingsUrl);
+            await WaitForLanguageEntriesAsync(page, 60000, log);
+            progress.Done();
+            steps.Add("listings-open");
+
+            progress.Step("upload numbered screenshots");
+            var runPlan = new RunPlan(
+                string.Empty,
+                new Dictionary<string, LocaleText>(),
+                plan.ShotsByLocale,
+                string.Empty,
+                plan.StoreId,
+                string.Empty,
+                plan.ProfileDir,
+                "Manual",
+                string.Empty,
+                AutoConfirm: true,
+                plan.Headed,
+                plan.NoLoginAssist,
+                SkipShots: false,
+                SkipPackages: true,
+                CertifiedConfirmed: true,
+                plan.LoginTimeoutSec,
+                120,
+                plan.ProgressFile,
+                string.Empty,
+                plan.SiteConfig,
+                string.Empty,
+                plan.Engine,
+                plan.SubmissionId);
+            await UploadShotsAsync(page, runPlan, new HashSet<string>(StringComparer.OrdinalIgnoreCase), progress, log);
+            progress.Done();
+            steps.Add("screenshots-uploaded");
+
+            await close();
+            return new RunResult(string.Empty, steps);
+        }
+        catch
+        {
+            if (session is not null)
+            {
+                try
+                {
+                    await session.Close();
+                }
+                catch
+                {
+                }
+            }
+
+            throw;
+        }
+    }
+
+    public static async Task<RunResult> RunFillListingAsync(
+        DirectListingPlan plan, Action<string>? log = null, CancellationToken ct = default)
+    {
+        PortalDriver.PruneArtifacts();
+        var progress = new PortalDriver.Progress(4, plan.ProgressFile);
+        var steps = new List<string>();
+        PortalDriver.Session? session = null;
+        IPage page;
+        Func<Task> close;
+        try
+        {
+            progress.Step("launch browser");
+            session = await PortalDriver.LaunchAsync(plan.ProfileDir, plan.Headed, trace: true, log, ct, plan.Engine);
+            page = session.Page;
+            close = session.Close;
+            progress.Done();
+            steps.Add("browser-ready");
+
+            progress.Step("authenticate");
+            (page, close) = await PortalDriver.EnsureAuthenticatedAsync(
+                page, close, plan.ProfileDir, plan.Headed, plan.NoLoginAssist,
+                plan.LoginTimeoutSec, plan.Engine, plan.SiteConfig.Listings(plan.StoreId, plan.SubmissionId), log);
+            progress.Done();
+            steps.Add("login-ok");
+
+            progress.Step("open submission listings");
+            string listingsUrl = plan.SiteConfig.Listings(plan.StoreId, plan.SubmissionId);
+            await GotoNetworkIdleAsync(page, listingsUrl);
+            await WaitForLanguageEntriesAsync(page, 60000, log);
+            progress.Done();
+            steps.Add("listings-open");
+
+            progress.Step("fill listing fields");
+            var runPlan = new RunPlan(
+                string.Empty,
+                plan.LocaleContent,
+                new Dictionary<string, List<string>>(),
+                string.Empty,
+                plan.StoreId,
+                string.Empty,
+                plan.ProfileDir,
+                "Manual",
+                string.Empty,
+                AutoConfirm: true,
+                plan.Headed,
+                plan.NoLoginAssist,
+                SkipShots: true,
+                SkipPackages: true,
+                CertifiedConfirmed: true,
+                plan.LoginTimeoutSec,
+                120,
+                plan.ProgressFile,
+                string.Empty,
+                plan.SiteConfig,
+                string.Empty,
+                plan.Engine,
+                plan.SubmissionId,
+                plan.DevStudio);
+            var sections = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["submissionId"] = plan.SubmissionId,
+                ["listings"] = listingsUrl,
+            };
+            await EditListingsAsync(page, runPlan, sections, new HashSet<string>(StringComparer.OrdinalIgnoreCase), progress, log);
+            progress.Done();
+            steps.Add("listings-saved");
+
+            await close();
+            return new RunResult(string.Empty, steps);
+        }
+        catch
+        {
+            if (session is not null)
+            {
+                try
+                {
+                    await session.Close();
+                }
+                catch
+                {
+                }
+            }
+
+            throw;
+        }
     }
 
     internal static async Task RestoreDevStudioAsync(IPage page, string expectedDevStudio, Action<string>? log)

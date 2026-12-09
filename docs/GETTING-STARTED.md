@@ -115,6 +115,25 @@ Hyper-V and Windows Sandbox are optional screenshot backends, not basic
 summarizes each command's intended effects; exact options are always shown by
 `deco <command> --help`.
 
+### Explore the same commands in a TUI
+
+Prefer browsing to typing? `deco ui` opens a keyboard-first full-screen shell
+for the same CLI, with a live command palette and streamed output:
+
+```powershell
+deco ui
+```
+
+Type to search, **Ctrl+K** for the palette (type `--` to see that command's
+options), **Enter** to run, **Esc** to close, **F1** for keys, **Ctrl+Q** to
+quit. Read-only checks such as `doctor` are safe to run; anything that mutates
+files, system state, or Partner Center asks for confirmation first, and a
+cancelled run is reported as interrupted rather than rolled back. Commands
+that need a browser sign-in or your own terminal (`store price`,
+`store portal-auth`, `msstore configure`, `update`, `mcp`) refuse to run here
+and point you back to PowerShell. The TUI never stores secrets and only writes
+bounded, redacted history under `%LocalAppData%\deco\tui`.
+
 ## 5. Prepare Store work with the app owner
 
 First publication, product naming, age-rating and policy answers, pricing,

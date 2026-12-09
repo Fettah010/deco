@@ -154,6 +154,120 @@ public static class PortalContent
         return byLocale;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex LanguageFolderRegex =
+        new(@"^[a-z]{2,3}(-[a-zA-Z0-9]{2,4})+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex LeadingNumberRegex =
+        new(@"^(?<n>\d+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private static readonly System.Text.RegularExpressions.Regex AnyNumberRegex =
+        new(@"(?<n>\d+)", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// Resolves screenshots from a folder where subdirectories are named by language
+    /// (e.g. <c>en-US/</c>, <c>fr-FR/</c>, or a single language folder itself) and
+    /// images are numbered so display order is deterministic (1, 2, ..., 10).
+    /// </summary>
+    public static Dictionary<string, List<string>> DiscoverLanguageShots(
+        string folder, string[]? targetLocales = null, Action<string>? warn = null)
+    {
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            throw new Core.DecoException($"Screenshots folder not found: '{folder}'.", "portal-shots");
+        }
+
+        string fullRoot = Path.GetFullPath(folder);
+        var filter = targetLocales is { Length: > 0 }
+            ? new HashSet<string>(targetLocales, StringComparer.OrdinalIgnoreCase)
+            : null;
+        var result = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+
+        string rootName = Path.GetFileName(fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (LanguageFolderRegex.IsMatch(rootName))
+        {
+            if (filter is null || filter.Contains(rootName))
+            {
+                var ordered = CollectNumberedPngs(fullRoot, rootName);
+                if (ordered.Count > 0)
+                {
+                    result[rootName] = ordered;
+                }
+            }
+        }
+        else
+        {
+            foreach (string sub in Directory.GetDirectories(fullRoot).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            {
+                string lang = Path.GetFileName(sub);
+                if (!LanguageFolderRegex.IsMatch(lang))
+                {
+                    warn?.Invoke($"Skipping non-language folder '{lang}' (expected BCP-47 tag like en-US, es-ES, fr-FR).");
+                    continue;
+                }
+
+                if (filter is not null && !filter.Contains(lang))
+                {
+                    continue;
+                }
+
+                var ordered = CollectNumberedPngs(sub, lang);
+                if (ordered.Count > 0)
+                {
+                    result[lang] = ordered;
+                }
+            }
+        }
+
+        if (result.Count == 0)
+        {
+            throw new Core.DecoException(
+                $"No language screenshot folders with numbered PNGs found under '{fullRoot}'. Expected <folder>/<lang>/01-screen.png.",
+                "portal-shots");
+        }
+
+        return result;
+    }
+
+    private static List<string> CollectNumberedPngs(string langDir, string langTag)
+    {
+        string desktopSub = Path.Combine(langDir, "desktop");
+        string sourceDir = Directory.Exists(desktopSub) && Directory.GetFiles(desktopSub, "*.png").Length > 0
+            ? desktopSub
+            : langDir;
+
+        var files = Directory.GetFiles(sourceDir, "*.png");
+        if (files.Length == 0)
+        {
+            return [];
+        }
+
+        var keyed = new List<(int Order, string Name, string FullPath)>(files.Length);
+        foreach (string file in files)
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            var m = LeadingNumberRegex.Match(name);
+            if (!m.Success)
+            {
+                m = AnyNumberRegex.Match(name);
+            }
+
+            if (!m.Success || !int.TryParse(m.Groups["n"].Value, out int num))
+            {
+                throw new Core.DecoException(
+                    $"Unnumbered screenshot '{Path.GetFileName(file)}' in '{langTag}'. Name images with numbers (e.g. 01-home.png, 02-edit.png) so upload order is unambiguous.",
+                    "portal-shots-order");
+            }
+
+            keyed.Add((num, Path.GetFileName(file), file));
+        }
+
+        return keyed
+            .OrderBy(k => k.Order)
+            .ThenBy(k => k.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(k => k.FullPath)
+            .ToList();
+    }
+
     public static string NewestMsixUpload(string msixDir)
     {
         if (!Directory.Exists(msixDir))

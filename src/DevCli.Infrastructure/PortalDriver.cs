@@ -13,7 +13,31 @@ namespace DevCli.Infrastructure;
 /// </summary>
 public static class PortalDriver
 {
-    public sealed record Session(IPage Page, Func<Task> Close, string Engine, string TracePath);
+    public sealed record Session(IPage Page, Func<Task> Close, string Engine, string TracePath, Func<Task>? FlushStorage = null);
+
+    public static bool IsMissingBrowserError(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return false;
+        }
+
+        return message.Contains("Executable doesn't exist", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("playwright install", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("driver not found", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Failed to find", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsLoginWall(string? url, string? title)
+    {
+        url ??= string.Empty;
+        title ??= string.Empty;
+        return System.Text.RegularExpressions.Regex.IsMatch(
+                url,
+                "login\\.microsoftonline\\.com|login\\.live\\.com|account\\.microsoft\\.com|/signin|/aad\\?action",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+            || title.Contains("sign in", StringComparison.OrdinalIgnoreCase);
+    }
 
     public static string FailDir =>
         Path.Combine(Path.GetTempPath(), "deco-portal-fail");
@@ -106,23 +130,97 @@ public static class PortalDriver
                     }
 
                     await handle.CloseAsync();
-                }, "cloak", tracePath);
+                }, "cloak", tracePath, async () =>
+                {
+                    try
+                    {
+                        await cloakCtx.StorageStateAsync();
+                    }
+                    catch
+                    {
+                    }
+                });
             }
             catch (Exception ex) when (selectedEngine == PortalSession.BrowserEngine.Auto)
             {
-                log?.Invoke($"  cloak unavailable ({ex.Message}); falling back to msedge channel.");
+                log?.Invoke($"  cloak unavailable ({ex.Message}); falling back to Playwright Edge/Chromium.");
             }
         }
 
-        // Engine 2: stock Playwright, installed Edge channel (no downloads).
+        // Engine 2: stock Playwright, installed Edge channel with auto-setup fallback to Chromium.
+        return await LaunchPlaywrightWithAutoSetupAsync(profileDir, headed, trace, tracePath, log);
+    }
+
+    private static async Task<Session> LaunchPlaywrightWithAutoSetupAsync(
+        string profileDir, bool headed, bool trace, string tracePath, Action<string>? log)
+    {
         var playwright = await Playwright.CreateAsync();
-        IBrowserContext context = await playwright.Chromium.LaunchPersistentContextAsync(
-            profileDir,
-            new BrowserTypeLaunchPersistentContextOptions
+        IBrowserContext? context = null;
+        string activeEngine = "msedge";
+        try
+        {
+            context = await playwright.Chromium.LaunchPersistentContextAsync(
+                profileDir,
+                new BrowserTypeLaunchPersistentContextOptions
+                {
+                    Channel = "msedge",
+                    Headless = !headed,
+                });
+        }
+        catch (Exception ex) when (IsMissingBrowserError(ex.Message))
+        {
+            log?.Invoke("  Playwright Edge/Chromium missing — installing Playwright Chromium automatically...");
+            int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            if (rc != 0)
             {
-                Channel = "msedge",
-                Headless = !headed,
-            });
+                playwright.Dispose();
+                throw new Core.DecoException(
+                    $"Automatic Playwright browser install failed (exit {rc}).",
+                    "portal-driver-missing");
+            }
+
+            activeEngine = "chromium";
+            context = await playwright.Chromium.LaunchPersistentContextAsync(
+                profileDir,
+                new BrowserTypeLaunchPersistentContextOptions
+                {
+                    Headless = !headed,
+                });
+        }
+        catch (Exception)
+        {
+            // If msedge channel failed for another reason (e.g. Edge not installed), try bundled Chromium.
+            try
+            {
+                activeEngine = "chromium";
+                context = await playwright.Chromium.LaunchPersistentContextAsync(
+                    profileDir,
+                    new BrowserTypeLaunchPersistentContextOptions
+                    {
+                        Headless = !headed,
+                    });
+            }
+            catch (Exception innerEx) when (IsMissingBrowserError(innerEx.Message))
+            {
+                log?.Invoke("  installing Playwright Chromium fallback...");
+                int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+                if (rc != 0)
+                {
+                    playwright.Dispose();
+                    throw new Core.DecoException(
+                        $"Automatic Playwright browser install failed (exit {rc}).",
+                        "portal-driver-missing");
+                }
+
+                context = await playwright.Chromium.LaunchPersistentContextAsync(
+                    profileDir,
+                    new BrowserTypeLaunchPersistentContextOptions
+                    {
+                        Headless = !headed,
+                    });
+            }
+        }
+
         if (trace)
         {
             await context.Tracing.StartAsync(new TracingStartOptions
@@ -133,7 +231,7 @@ public static class PortalDriver
         }
 
         IPage page = await context.NewPageAsync();
-        log?.Invoke("  engine: msedge");
+        log?.Invoke($"  engine: {activeEngine}");
         return new Session(page, async () =>
         {
             try
@@ -149,7 +247,54 @@ public static class PortalDriver
 
             await context.CloseAsync();
             playwright.Dispose();
-        }, "msedge", tracePath);
+        }, activeEngine, tracePath, async () =>
+        {
+            try
+            {
+                await context.StorageStateAsync();
+            }
+            catch
+            {
+            }
+        });
+    }
+
+    public static async Task<(bool CloakReady, bool PlaywrightReady)> SetupEnginesAsync(
+        string profileDir, Action<string>? log = null, CancellationToken ct = default)
+    {
+        bool cloakReady = false;
+        bool pwReady = false;
+        Directory.CreateDirectory(profileDir);
+
+        log?.Invoke("Checking/updating CloakBrowser stealth engine...");
+        try
+        {
+            await using var handle = await CloakLauncher.LaunchPersistentContextAsync(
+                profileDir,
+                new LaunchContextOptions { Headless = true, Humanize = true });
+            await handle.CloseAsync();
+            cloakReady = true;
+            log?.Invoke("  CloakBrowser: ready");
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"  CloakBrowser: unavailable ({ex.Message})");
+        }
+
+        log?.Invoke("Checking/installing Playwright fallback browser...");
+        try
+        {
+            int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            pwReady = rc == 0;
+            log?.Invoke(pwReady ? "  Playwright Chromium: ready" : $"  Playwright install exited {rc}");
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"  Playwright setup failed: {ex.Message}");
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return (cloakReady, pwReady);
     }
 
     /// <summary>
@@ -404,13 +549,15 @@ public static class PortalDriver
         return map;
     }
 
-    public static async Task<bool> WaitForLoginAsync(IPage page, int timeoutSec, Action<int, int, string>? onTick = null)
+    public static async Task<bool> WaitForLoginAsync(
+        IPage page, int timeoutSec, Action<int, int, string>? onTick = null, bool fastFailOnLoginWall = false)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(timeoutSec);
         int attempt = 0;
+        int loginWallHits = 0;
         while (DateTimeOffset.UtcNow < deadline)
         {
-            await Task.Delay(5000);
+            await Task.Delay(3000);
             attempt++;
             string url, title;
             try
@@ -436,22 +583,37 @@ public static class PortalDriver
                 return true;
             }
 
+            if (fastFailOnLoginWall && IsLoginWall(url, title))
+            {
+                loginWallHits++;
+                if (loginWallHits >= 2)
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                loginWallHits = 0;
+            }
+
             onTick?.Invoke(attempt, (int)(deadline - DateTimeOffset.UtcNow).TotalSeconds, url);
         }
 
         return false;
     }
 
-    /// <summary>Headless session needs login: pop ONE headed window, then hand back to headless.</summary>
+    /// <summary>Headless session needs login: pop ONE headed window, save session on success, and close it automatically.</summary>
     public static async Task<(IPage Page, Func<Task> Close)> LoginAssistAsync(
         Func<Task> closeCurrent, string profileDir, int timeoutSec, Action<string>? log = null,
-        string engine = "auto")
+        string engine = "auto", string? targetUrl = null)
     {
         await closeCurrent();
+        log?.Invoke("  opening sign-in window (it will save your session and close automatically after sign-in)...");
         Session headed = await LaunchAsync(profileDir, headed: true, trace: false, log, engine: engine);
+        string destUrl = string.IsNullOrWhiteSpace(targetUrl) ? PortalSession.DashboardUrl : targetUrl;
         try
         {
-            await headed.Page.GotoAsync(PortalSession.DashboardUrl,
+            await headed.Page.GotoAsync(destUrl,
                 new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         }
         catch (Exception ex)
@@ -461,19 +623,29 @@ public static class PortalDriver
 
         bool ok = await WaitForLoginAsync(headed.Page, timeoutSec,
             (n, left, url) => log?.Invoke($"  waiting for login... ({n}x, {left}s left, at {url[..Math.Min(url.Length, 90)]})"));
-        await headed.Close();
         if (!ok)
         {
+            await headed.Close();
             throw new Core.DecoException(
                 "Login still needed (assist window timed out).",
                 "portal-login-needed",
                 Core.ExitCodes.UsageOrAuthNeeded);
         }
 
+        // Allow cookies/IndexedDB to flush, explicitly snapshot storage, then hide/close the headed window.
+        await Task.Delay(2000);
+        if (headed.FlushStorage is not null)
+        {
+            await headed.FlushStorage();
+        }
+
+        await headed.Close();
+        log?.Invoke("  sign-in succeeded; session saved and login window closed. Resuming headless...");
+
         Session headless = await LaunchAsync(profileDir, headed: false, trace: true, log, engine: engine);
         try
         {
-            await headless.Page.GotoAsync(PortalSession.DashboardUrl,
+            await headless.Page.GotoAsync(destUrl,
                 new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         }
         catch (Exception ex)
@@ -482,6 +654,44 @@ public static class PortalDriver
         }
 
         return (headless.Page, headless.Close);
+    }
+
+    /// <summary>
+    /// Unified smart-auth gate for all portal commands: checks headless fast,
+    /// pops headed sign-in window on login wall (unless --no-login-assist),
+    /// saves session, closes login window, and returns the ready headless page.
+    /// </summary>
+    public static async Task<(IPage Page, Func<Task> Close)> EnsureAuthenticatedAsync(
+        IPage page, Func<Task> close, string profileDir, bool headed, bool noLoginAssist,
+        int loginTimeoutSec, string engine, string targetUrl, Action<string>? log = null)
+    {
+        try
+        {
+            await page.GotoAsync(targetUrl, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        }
+        catch
+        {
+        }
+
+        bool ok = await WaitForLoginAsync(page, headed ? loginTimeoutSec : 45,
+            (n, left, url) => log?.Invoke($"  checking session... ({n}x, {left}s left, at {url[..Math.Min(url.Length, 90)]})"),
+            fastFailOnLoginWall: !headed);
+
+        if (!ok && !headed && !noLoginAssist && Environment.UserInteractive)
+        {
+            (page, close) = await LoginAssistAsync(close, profileDir, loginTimeoutSec, log, engine, targetUrl);
+            ok = await WaitForLoginAsync(page, 45, null, fastFailOnLoginWall: true);
+        }
+
+        if (!ok)
+        {
+            throw new Core.DecoException(
+                "Login still needed (non-interactive run, or the assist window timed out).",
+                "portal-login-needed",
+                Core.ExitCodes.UsageOrAuthNeeded);
+        }
+
+        return (page, close);
     }
 
     public sealed class Progress

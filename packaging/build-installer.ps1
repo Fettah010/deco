@@ -99,8 +99,11 @@ try
 
     & (Join-Path $repoRoot 'tests\packaging\UserPathTests.ps1')
 
+    # ILLinkTargetsPath cleared: the 11.0.0 ILLink package props point at a
+    # build\Microsoft.NET.ILLink.targets that no longer ships (MSB4019), and
+    # linking is unused here because nothing sets PublishTrimmed.
     & dotnet publish $projectFile -c Release -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:ILLinkTargetsPath= `
         -o $payloadDirectory --nologo -v minimal
     if ($LASTEXITCODE -ne 0) { throw "Self-contained publish failed (exit $LASTEXITCODE)." }
 

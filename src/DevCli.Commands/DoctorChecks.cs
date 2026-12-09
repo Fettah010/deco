@@ -14,7 +14,55 @@ public static class DoctorChecks
     public const string Fail = "fail";
     public const string Skip = "skip";
     public static readonly string[] Workflows =
-        ["basic", "build", "store-portal", "store-api", "hyperv", "sandbox", "all"];
+        ["basic", "build", "store-portal", "store-api", "hyperv", "sandbox", "security", "all"];
+
+    public static List<Check> EvaluateSupplyChainChecks(
+        int scannedPackages,
+        IReadOnlyList<Core.SupplyChainAudit.VulnerabilityFinding> vulns,
+        IReadOnlyList<Core.SupplyChainAudit.PackageHealthFinding> health)
+    {
+        var checks = new List<Check>(2);
+        if (vulns.Count == 0)
+        {
+            checks.Add(new Check(
+                "osv-vulnerabilities",
+                Pass,
+                $"{scannedPackages} NuGet package(s) scanned via OSV.dev: 0 known vulnerabilities.",
+                string.Empty));
+        }
+        else
+        {
+            string top = string.Join("; ", vulns.Take(5).Select(v =>
+                $"{v.PackageName}@{v.InstalledVersion} ({v.Id}{(v.FixedVersion is not null ? $" -> fix {v.FixedVersion}" : "")})"));
+            checks.Add(new Check(
+                "osv-vulnerabilities",
+                Fail,
+                $"{vulns.Count} known vulnerability(ies): {top}",
+                "Update the affected NuGet package(s) to their fixed version(s)."));
+        }
+
+        var deprecated = health.Where(h => h.Deprecated).ToList();
+        if (deprecated.Count == 0)
+        {
+            checks.Add(new Check(
+                "nuget-deprecation",
+                Pass,
+                $"{health.Count} package(s) checked via NuGet v3: 0 deprecated.",
+                string.Empty));
+        }
+        else
+        {
+            string topDep = string.Join("; ", deprecated.Take(5).Select(d =>
+                $"{d.PackageName}@{d.InstalledVersion} ({d.DeprecationMessage})"));
+            checks.Add(new Check(
+                "nuget-deprecation",
+                Warn,
+                $"{deprecated.Count} deprecated package(s): {topDep}",
+                "Consider migrating off deprecated NuGet packages."));
+        }
+
+        return checks;
+    }
 
     public sealed record Check(string Id, string Status, string Detail, string Fix);
 

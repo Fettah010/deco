@@ -64,6 +64,31 @@ static partial class Program
             cancellationToken: cancellationToken,
             workflow: workflow).ConfigureAwait(false);
 
+        if (workflow is "security" or "all")
+        {
+            var pkgs = SupplyChainAudit.DiscoverNuGetPackages(ctx.RepoRoot);
+            if (pkgs.Count == 0)
+            {
+                checks.Add(new DoctorChecks.Check("osv-vulnerabilities", DoctorChecks.Skip, "No NuGet packages discovered.", string.Empty));
+            }
+            else
+            {
+                try
+                {
+                    var scClient = new SupplyChainClient();
+                    var vulns = await scClient.CheckVulnerabilitiesAsync(pkgs, cancellationToken).ConfigureAwait(false);
+                    var health = workflow == "security"
+                        ? await scClient.CheckPackageHealthAsync(pkgs, cancellationToken).ConfigureAwait(false)
+                        : [];
+                    checks.AddRange(DoctorChecks.EvaluateSupplyChainChecks(pkgs.Count, vulns, health));
+                }
+                catch (Exception ex)
+                {
+                    checks.Add(new DoctorChecks.Check("osv-vulnerabilities", DoctorChecks.Warn, $"Supply-chain check unavailable: {ex.Message}", "Check internet connectivity to api.osv.dev and api.nuget.org."));
+                }
+            }
+        }
+
         int fails = checks.Count(c => c.Status == DoctorChecks.Fail);
         int warns = checks.Count(c => c.Status == DoctorChecks.Warn);
         if (format == "json")

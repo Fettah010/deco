@@ -381,6 +381,30 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   match, leaving ID correlation and ID-based uninstall unverified. Draft
   upstream submission #498759 is open and awaiting review/acceptance.
 
+### v0.8.0 — interactive TUI (`deco ui`)
+
+* Added `src/DevCli.Tui` (Terminal.Gui **2.5.0**, v2 API) and `deco ui`; the
+  TUI is a presentation layer only — its command list is the live
+  `CompletionsService.BuildEntries(root)` snapshot, and each run shells out to
+  the same executable.
+* Child runs stream stdout/stderr through a new
+  `IStreamingProcessRunner`/`StreamingProcessRunner` (drained on the UI thread),
+  and always append `--project`, `--verbosity`, `--format table`, `--no-ansi`.
+* Curated risk layer over the live tree: unknown commands default to
+  `LocalMutating`, so confirmation is never skipped by a new command. Mutating
+  runs confirm first; cancellation is reported as interrupted, never rollback.
+* Bounded, redacted history and preferences under `%LocalAppData%\deco\tui`
+  (corrupt lines and malformed JSON are skipped, an explicit `TuiPaths`
+  override keeps tests off a real profile).
+* Headless render test drives the real shell through the ANSI driver at 120x40,
+  captures cells, resizes to 54x20, and asserts the nav collapses.
+* `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
+  `dotnet test DevCli.slnx -c Release` → **559/559 passed** (52 Core,
+  333 Commands, 111 Infrastructure, 63 TUI). `dotnet publish` includes
+  `Terminal.Gui.dll`. Interactive `deco ui` was not exercised on a live
+  terminal in this pass; the redirected-terminal refusal (exit 2) and the
+  rendered cell buffers are the recorded proof.
+
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
 * Added optional `deco init --interactive` with explicit project-file choice,

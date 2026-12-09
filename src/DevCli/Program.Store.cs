@@ -187,7 +187,7 @@ static partial class Program
     }
 
     private static int RunStoreListings(string? project, string verbosity, string format, bool noAnsi,
-        string source, string version, string[] locales, bool preview, bool requireApproval)
+        string source, string version, string[] locales, bool preview, bool requireApproval, bool grammarCheck = false)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -220,6 +220,31 @@ static partial class Program
             }
         }
 
+        var grammarIssues = new List<ListingGrammarCheck.GrammarIssue>();
+        if (grammarCheck)
+        {
+            var lt = new LanguageToolClient();
+            foreach (StoreListingBundle.LocaleEntry entry in bundle.Locales)
+            {
+                try
+                {
+                    string desc = Str(entry.Listing, "description");
+                    string shrt = Str(entry.Listing, "shortDescription");
+                    string wn = Str(entry.ReleaseNotes, "whatsNew");
+                    grammarIssues.AddRange(lt.CheckTextAsync(desc, entry.Locale, "description").GetAwaiter().GetResult());
+                    grammarIssues.AddRange(lt.CheckTextAsync(shrt, entry.Locale, "shortDescription").GetAwaiter().GetResult());
+                    grammarIssues.AddRange(lt.CheckTextAsync(wn, entry.Locale, "whatsNew").GetAwaiter().GetResult());
+                }
+                catch (Exception ex)
+                {
+                    if (format != "json")
+                    {
+                        DevCli.Commands.CliConsole.Warn($"Grammar check skipped for {entry.Locale}: {ex.Message}", noAnsi);
+                    }
+                }
+            }
+        }
+
         if (format == "json")
         {
             EmitJson(new
@@ -230,6 +255,7 @@ static partial class Program
                 requestedVersion = version,
                 approved = bundle.IsApproved,
                 issues = bundle.ReviewIssues,
+                grammarIssues = grammarCheck ? grammarIssues : null,
                 locales = bundle.Locales.Select(l => new
                 {
                     locale = l.Locale,
@@ -266,6 +292,23 @@ static partial class Program
             string whatsNew = Str(entry.ReleaseNotes, "whatsNew");
             Console.WriteLine(string.IsNullOrWhiteSpace(whatsNew) ? "What's new: (not provided)" : $"What's new: {whatsNew}");
             Console.WriteLine(string.Empty);
+        }
+
+        if (grammarCheck && format != "json")
+        {
+            if (grammarIssues.Count == 0)
+            {
+                DevCli.Commands.CliConsole.Success("LanguageTool grammar check: 0 issues found.", noAnsi);
+            }
+            else
+            {
+                DevCli.Commands.CliConsole.Warn($"LanguageTool grammar check: {grammarIssues.Count} suggestion(s):", noAnsi);
+                foreach (var g in grammarIssues.Take(15))
+                {
+                    string reps = g.Replacements.Count > 0 ? $" (try: {string.Join(", ", g.Replacements)})" : string.Empty;
+                    Console.WriteLine($"  [{g.Locale}/{g.Field}] {g.Message}{reps}");
+                }
+            }
         }
 
         if (!bundle.IsApproved)
@@ -882,7 +925,7 @@ static partial class Program
 
     private static int RunStoreCertWatch(string? project, string verbosity, string format, bool noAnsi,
         string appId, int timeoutMin, int intervalMin, bool once, bool notify,
-        bool registerTask, bool unregisterTask, bool noCache, bool list, bool all)
+        bool registerTask, bool unregisterTask, bool noCache, bool list, bool all, string notifyTopic = "")
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -1178,6 +1221,8 @@ static partial class Program
                         DevCli.Commands.CliConsole.Info($"[notify] certification complete (Published). State: {DevCli.Commands.StoreCertWatch.StatePath(appId)}", noAnsi);
                     }
 
+                    TrySendCertNotify(notifyTopic, $"deco cert-watch: {appId} Published", $"Submission for {appId} is live in the Microsoft Store.", "high", "white_check_mark,rocket");
+
                     if (format == "json")
                     {
                         EmitJson(new { tool = CliConstants.ToolName, version = CliConstants.Version, command = "store cert-watch", appId, status, published = true });
@@ -1189,6 +1234,7 @@ static partial class Program
                 if (failed)
                 {
                     DevCli.Commands.CliConsole.Fail($"FAILED: submission {appId} ended as '{status}'. Check Partner Center for the certification report.", noAnsi);
+                    TrySendCertNotify(notifyTopic, $"deco cert-watch: {appId} {status}", $"Submission {appId} ended with status '{status}'. Check Partner Center.", "urgent", "warning");
                     return ExitCodes.Error;
                 }
 
@@ -1555,7 +1601,7 @@ static partial class Program
         }
         catch (DecoException ex)
         {
-            Console.Error.WriteLine($"Portal submitter failed: {ex.Message}");
+            EmitStoreError(ex, format, "Portal submitter failed");
             Console.Error.WriteLine($"Trace (open in Playwright Trace Viewer): {Path.Combine(Path.GetTempPath(), "portal-trace-*.zip")}");
             return ex.ExitCode;
         }
@@ -1566,11 +1612,92 @@ static partial class Program
         }
     }
 
+    private static int RunPortalSetup(string? project, string verbosity, string format, bool noAnsi,
+        string profileDir, bool dryRun)
+    {
+        if (!ValidateGlobals(verbosity, format, out string globalError))
+        {
+            Console.Error.WriteLine(globalError);
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        format = format.Trim().ToLowerInvariant();
+        ProjectContext ctx;
+        try
+        {
+            ctx = ProjectDiscovery.Discover(project);
+        }
+        catch (DecoException ex)
+        {
+            EmitStoreError(ex, format);
+            return ex.ExitCode;
+        }
+
+        if (string.IsNullOrWhiteSpace(profileDir))
+        {
+            profileDir = PortalSession.DefaultProfileDir(ctx.AppId);
+        }
+
+        if (dryRun)
+        {
+            if (format == "json")
+            {
+                EmitJson(new
+                {
+                    tool = CliConstants.ToolName,
+                    version = CliConstants.Version,
+                    command = "store portal-setup",
+                    dryRun = true,
+                    profileDir,
+                    actions = new[] { "Check/download CloakBrowser stealth engine", "Check/install Playwright Chromium fallback" },
+                });
+            }
+            else
+            {
+                Console.WriteLine($"[dry-run] Would verify/setup CloakBrowser and Playwright Chromium for profile {profileDir}.");
+            }
+
+            return ExitCodes.Success;
+        }
+
+        (bool cloakReady, bool pwReady) = PortalDriver.SetupEnginesAsync(profileDir, Console.WriteLine)
+            .GetAwaiter().GetResult();
+        bool ok = cloakReady || pwReady;
+        if (format == "json")
+        {
+            EmitJson(new
+            {
+                tool = CliConstants.ToolName,
+                version = CliConstants.Version,
+                command = "store portal-setup",
+                dryRun = false,
+                cloakReady,
+                playwrightReady = pwReady,
+                ready = ok,
+            });
+        }
+        else if (ok)
+        {
+            DevCli.Commands.CliConsole.Success(
+                $"Browser engines ready (cloak={cloakReady}, playwright={pwReady}).", noAnsi);
+        }
+        else
+        {
+            Console.Error.WriteLine("Error: Neither CloakBrowser nor Playwright Chromium could be initialized.");
+            string? fix = PortalRemediation.For("portal-driver-missing");
+            if (fix is not null)
+            {
+                Console.Error.WriteLine($"Fix: {fix}");
+            }
+        }
+
+        return ok ? ExitCodes.Success : ExitCodes.Error;
+    }
 
     private static int RunStorePortalPrice(string? project, string verbosity, string format, bool noAnsi,
         string storeId, string submissionId, string currency, string price, string profileDir,
         bool apply, bool submit, bool allowFree, bool autoConfirm, bool headed, bool noLoginAssist,
-        int loginTimeoutSec, string runDir, bool dryRun, bool selfTest)
+        int loginTimeoutSec, string runDir, string engine, bool dryRun, bool selfTest)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
         {
@@ -1600,16 +1727,14 @@ static partial class Program
         }
 
         format = format.Trim().ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(storeId))
+        try
         {
-            Console.Error.WriteLine("Error: Missing --store-id (Store Product ID).");
-            return ExitCodes.UsageOrAuthNeeded;
+            _ = PortalSession.ParseEngine(engine);
         }
-
-        if (string.IsNullOrWhiteSpace(submissionId))
+        catch (DecoException ex)
         {
-            Console.Error.WriteLine("Error: Missing --submission-id (pending submission ID).");
-            return ExitCodes.UsageOrAuthNeeded;
+            EmitStoreError(ex, format);
+            return ex.ExitCode;
         }
 
         if (submit && !apply)
@@ -1646,7 +1771,17 @@ static partial class Program
         }
         catch (DecoException ex)
         {
-            Console.Error.WriteLine($"Error: {ex.Message}");
+            EmitStoreError(ex, format);
+            return ex.ExitCode;
+        }
+
+        try
+        {
+            (storeId, submissionId) = ResolveStoreAndSubmission(ctx, storeId, submissionId, dryRun);
+        }
+        catch (DecoException ex)
+        {
+            EmitStoreError(ex, format);
             return ex.ExitCode;
         }
 
@@ -1663,9 +1798,10 @@ static partial class Program
         if (dryRun)
         {
             Console.WriteLine("DRYRUN plan (no browser, nothing changed):");
-            Console.WriteLine($"  submission: {submissionId} (product {storeId})");
+            Console.WriteLine($"  submission: {(string.IsNullOrWhiteSpace(submissionId) ? "(auto-discover via msstore)" : submissionId)} (product {storeId})");
             Console.WriteLine($"  mode: {(apply ? $"APPLY currency '{currency}' + price '{price}' -> Save -> read-back verify" : "diagnose (read-only: open pricing page, read base price, screenshot)")} ");
             Console.WriteLine($"  commit: {(submit ? "yes (portal Submit for certification)" : "no")}");
+            Console.WriteLine($"  engine: {engine}");
             Console.WriteLine($"  profile: {profileDir}");
             Console.WriteLine($"  run dir: {runDir}");
             Console.WriteLine($"  window: {(headed ? "headed (forced via --headed)" : "headless (login window only if needed)")}");
@@ -1675,7 +1811,7 @@ static partial class Program
         var plan = new PortalPricing.Plan(
             storeId, submissionId, currency, price, profileDir, apply, submit, autoConfirm, headed,
             noLoginAssist, loginTimeoutSec, runDir, SkipLogin: false,
-            AvailabilityUrlOverride: string.Empty, new PortalSubmission.Site());
+            AvailabilityUrlOverride: string.Empty, new PortalSubmission.Site(), engine);
         PortalPricing.RunResult result;
         try
         {
@@ -1683,7 +1819,7 @@ static partial class Program
         }
         catch (DecoException ex)
         {
-            Console.Error.WriteLine($"Portal pricing failed: {ex.Message}");
+            EmitStoreError(ex, format, "Portal pricing failed");
             Console.Error.WriteLine($"Run dir (screenshots + manifest): {runDir}");
             Console.Error.WriteLine($"Trace (open in Playwright Trace Viewer): {Path.Combine(Path.GetTempPath(), "portal-trace-*.zip")}");
             return ex.ExitCode;
@@ -2058,13 +2194,442 @@ static partial class Program
         }
         catch (DecoException ex)
         {
-            Console.Error.WriteLine($"Error: {ex.Message}");
+            EmitStoreError(ex, format);
             return ex.ExitCode;
         }
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Error: {ex.Message}");
             return ExitCodes.Error;
+        }
+    }
+
+    private static void EmitStoreError(DecoException ex, string format, string prefix = "Error")
+    {
+        string? remediation = PortalRemediation.For(ex.Reason, ex.Message);
+        if (string.Equals(format, "json", StringComparison.OrdinalIgnoreCase))
+        {
+            EmitJson(new
+            {
+                tool = CliConstants.ToolName,
+                version = CliConstants.Version,
+                error = ex.Message,
+                reason = ex.Reason,
+                remediation,
+            });
+            return;
+        }
+
+        Console.Error.WriteLine($"{prefix}: {ex.Message}");
+        if (!string.IsNullOrWhiteSpace(remediation))
+        {
+            Console.Error.WriteLine($"Fix: {remediation}");
+        }
+    }
+
+    private static (string StoreId, string SubmissionId) ResolveStoreAndSubmission(
+        ProjectContext ctx, string storeId, string submissionId, bool dryRun)
+    {
+        string resolvedStore = StoreCred(storeId, "DEVCLOUD_STORE_APP_ID", "DECO_STORE_APP_ID", "DEVTEM_STORE_APP_ID");
+        if (string.IsNullOrWhiteSpace(resolvedStore))
+        {
+            resolvedStore = ctx.StoreAppId ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(resolvedStore))
+        {
+            throw new DecoException(
+                "Store Product ID missing. Pass --store-id or set storeAppId in .devcli.json.",
+                "store-inspect-failed",
+                ExitCodes.UsageOrAuthNeeded);
+        }
+
+        string resolvedSub = submissionId.Trim();
+        if (string.IsNullOrWhiteSpace(resolvedSub) && !dryRun)
+        {
+            IProcessRunner runner = new ProcessRunner();
+            string msstore = MsstoreConfig.RequireCli(runner, "auto-discovering pending submission ID");
+            resolvedSub = PortalSubmission.ResolvePendingSubmissionIdAsync(runner, msstore, resolvedStore)
+                .GetAwaiter().GetResult();
+            Console.WriteLine($"Auto-discovered pending submission ID: {resolvedSub}");
+        }
+
+        return (resolvedStore, resolvedSub);
+    }
+
+    private static int RunStoreDirectPrice(string? project, string verbosity, string format, bool noAnsi,
+        string storeId, string submissionId, string currency, string price,
+        bool submit, bool allowFree, string engine, bool headed, bool noLoginAssist, bool dryRun)
+    {
+        if (!ValidateGlobals(verbosity, format, out string globalError))
+        {
+            Console.Error.WriteLine(globalError);
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        format = format.Trim().ToLowerInvariant();
+        if (!dryRun && Environment.UserInteractive && (string.IsNullOrWhiteSpace(currency) || string.IsNullOrWhiteSpace(price)))
+        {
+            if (string.IsNullOrWhiteSpace(currency))
+            {
+                Console.Write("Currency (e.g. USD - United States, EUR - France): ");
+                currency = (Console.ReadLine() ?? string.Empty).Trim();
+            }
+
+            if (string.IsNullOrWhiteSpace(price))
+            {
+                Console.Write("Retail price (e.g. 2.99, € 2.99): ");
+                price = (Console.ReadLine() ?? string.Empty).Trim();
+            }
+
+            if (!submit)
+            {
+                Console.Write("Save draft only or Save + Submit? [draft/submit] (default: draft): ");
+                string choice = (Console.ReadLine() ?? string.Empty).Trim();
+                submit = string.Equals(choice, "submit", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(currency) || string.IsNullOrWhiteSpace(price))
+        {
+            Console.Error.WriteLine("Error: Both --currency and --price are required (or run interactively to be prompted).");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        return RunStorePortalPrice(
+            project, verbosity, format, noAnsi,
+            storeId, submissionId, currency, price, string.Empty,
+            apply: true, submit, allowFree, autoConfirm: true, headed, noLoginAssist,
+            loginTimeoutSec: 600, runDir: string.Empty, engine, dryRun, selfTest: false);
+    }
+
+    private static int RunStoreUploadShots(string? project, string verbosity, string format, bool noAnsi,
+        string folder, string storeId, string submissionId, string localesCsv,
+        string engine, bool headed, bool noLoginAssist, int loginTimeoutSec, string progressFile, bool dryRun)
+    {
+        if (!ValidateGlobals(verbosity, format, out string globalError))
+        {
+            Console.Error.WriteLine(globalError);
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        format = format.Trim().ToLowerInvariant();
+        if (loginTimeoutSec <= 0)
+        {
+            loginTimeoutSec = 600;
+        }
+
+        try
+        {
+            _ = PortalSession.ParseEngine(engine);
+            if (string.IsNullOrWhiteSpace(folder) && Environment.UserInteractive && !dryRun)
+            {
+                Console.Write("Screenshots folder (language subfolders or single language folder): ");
+                folder = (Console.ReadLine() ?? string.Empty).Trim().Trim('"');
+            }
+
+            string[]? targetLocales = string.IsNullOrWhiteSpace(localesCsv)
+                ? null
+                : localesCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            Dictionary<string, List<string>> shotsByLocale = PortalContent.DiscoverLanguageShots(
+                folder, targetLocales, msg => DevCli.Commands.CliConsole.Warn(msg, noAnsi));
+
+            ProjectContext ctx = ProjectDiscovery.Discover(project);
+            (storeId, submissionId) = ResolveStoreAndSubmission(ctx, storeId, submissionId, dryRun);
+            string profileDir = PortalSession.DefaultProfileDir(ctx.AppId);
+            if (string.IsNullOrWhiteSpace(progressFile))
+            {
+                progressFile = Path.Combine(Path.GetTempPath(), $"portal-shots-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.jsonl");
+            }
+
+            if (dryRun)
+            {
+                if (format == "json")
+                {
+                    EmitJson(new
+                    {
+                        tool = CliConstants.ToolName,
+                        version = CliConstants.Version,
+                        command = "store upload-shots",
+                        dryRun = true,
+                        storeId,
+                        submissionId = string.IsNullOrWhiteSpace(submissionId) ? null : submissionId,
+                        engine,
+                        locales = shotsByLocale.ToDictionary(
+                            kv => kv.Key,
+                            kv => kv.Value.Select(Path.GetFileName).ToList()),
+                    });
+                }
+                else
+                {
+                    Console.WriteLine($"DRYRUN upload-shots OK (store={storeId}, submission={(string.IsNullOrWhiteSpace(submissionId) ? "auto-discover" : submissionId)}, engine={engine}):");
+                    foreach (var (loc, files) in shotsByLocale.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
+                    {
+                        Console.WriteLine($"  {loc} ({files.Count}): {string.Join(", ", files.Select(Path.GetFileName))}");
+                    }
+                }
+
+                return ExitCodes.Success;
+            }
+
+            var plan = new PortalSubmission.DirectShotsPlan(
+                storeId, submissionId, shotsByLocale, profileDir, headed, noLoginAssist,
+                loginTimeoutSec, progressFile, new PortalSubmission.Site(), engine);
+            PortalSubmission.RunResult result = PortalSubmission.RunUploadShotsAsync(plan, Console.WriteLine)
+                .GetAwaiter().GetResult();
+
+            if (format == "json")
+            {
+                EmitJson(new
+                {
+                    tool = CliConstants.ToolName,
+                    version = CliConstants.Version,
+                    command = "store upload-shots",
+                    dryRun = false,
+                    storeId,
+                    submissionId,
+                    steps = result.Steps,
+                    progressFile,
+                });
+            }
+            else
+            {
+                DevCli.Commands.CliConsole.Success(
+                    $"Uploaded screenshots for {shotsByLocale.Count} locale(s) to submission {submissionId}.", noAnsi);
+            }
+
+            return ExitCodes.Success;
+        }
+        catch (DecoException ex)
+        {
+            EmitStoreError(ex, format);
+            return ex.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ExitCodes.Error;
+        }
+    }
+
+    private static int RunStoreFillListing(string? project, string verbosity, string format, bool noAnsi,
+        string storeId, string submissionId, string localeCsv, string name, string descriptionArg,
+        string shortDesc, string[] features, string releaseNotes, string devStudio,
+        string listingSource, string version, string engine, bool headed, bool noLoginAssist,
+        int loginTimeoutSec, string progressFile, bool dryRun)
+    {
+        if (!ValidateGlobals(verbosity, format, out string globalError))
+        {
+            Console.Error.WriteLine(globalError);
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
+        format = format.Trim().ToLowerInvariant();
+        if (loginTimeoutSec <= 0)
+        {
+            loginTimeoutSec = 600;
+        }
+
+        try
+        {
+            _ = PortalSession.ParseEngine(engine);
+            ProjectContext ctx = ProjectDiscovery.Discover(project);
+            (storeId, submissionId) = ResolveStoreAndSubmission(ctx, storeId, submissionId, dryRun);
+
+            string[] locales = string.IsNullOrWhiteSpace(localeCsv)
+                ? ctx.Locales
+                : localeCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if (locales.Length == 0)
+            {
+                locales = ["en-US"];
+            }
+
+            string descriptionOverride = descriptionArg;
+            if (!string.IsNullOrWhiteSpace(descriptionArg) && File.Exists(descriptionArg))
+            {
+                descriptionOverride = File.ReadAllText(descriptionArg, Encoding.UTF8).Trim();
+            }
+
+            string effectiveVersion = string.IsNullOrWhiteSpace(version) ? (ctx.InformationalVersion ?? string.Empty) : version;
+            string effectiveSource = string.IsNullOrWhiteSpace(listingSource) ? ctx.ListingSourceDir : listingSource;
+            string effectiveDevStudio = string.IsNullOrWhiteSpace(devStudio) ? (ctx.DevStudio ?? string.Empty) : devStudio;
+
+            var texts = new Dictionary<string, PortalSubmission.LocaleText>(StringComparer.OrdinalIgnoreCase);
+            bool hasDirectText = !string.IsNullOrWhiteSpace(name)
+                || !string.IsNullOrWhiteSpace(descriptionOverride)
+                || !string.IsNullOrWhiteSpace(shortDesc)
+                || features.Length > 0
+                || !string.IsNullOrWhiteSpace(releaseNotes);
+
+            if (!hasDirectText && !string.IsNullOrWhiteSpace(effectiveVersion) && Directory.Exists(effectiveSource))
+            {
+                var resolved = PortalContent.ResolveLocaleContent(
+                    effectiveSource, effectiveVersion, locales, descriptionOverride, releaseNotes, certifiedConfirmed: true);
+                foreach (var (tag, c) in resolved)
+                {
+                    texts[tag] = new PortalSubmission.LocaleText(
+                        tag, c.Description, c.Notes,
+                        string.IsNullOrWhiteSpace(name) ? null : name,
+                        string.IsNullOrWhiteSpace(shortDesc) ? c.Short : shortDesc,
+                        features.Length > 0 ? features : c.Features,
+                        string.IsNullOrWhiteSpace(effectiveDevStudio) ? null : effectiveDevStudio);
+                }
+            }
+            else
+            {
+                if (!hasDirectText && Environment.UserInteractive && !dryRun)
+                {
+                    if (string.IsNullOrWhiteSpace(name))
+                    {
+                        Console.Write("Product name (leave blank to keep existing): ");
+                        name = (Console.ReadLine() ?? string.Empty).Trim();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(shortDesc))
+                    {
+                        Console.Write("Short description (leave blank to keep existing): ");
+                        shortDesc = (Console.ReadLine() ?? string.Empty).Trim();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(descriptionOverride))
+                    {
+                        Console.Write("Description (leave blank to keep existing): ");
+                        descriptionOverride = (Console.ReadLine() ?? string.Empty).Trim();
+                    }
+
+                    if (features.Length == 0)
+                    {
+                        Console.Write("Features (semicolon-separated, or blank to skip): ");
+                        string rawFeats = (Console.ReadLine() ?? string.Empty).Trim();
+                        if (!string.IsNullOrWhiteSpace(rawFeats))
+                        {
+                            features = rawFeats.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                        }
+                    }
+
+                    if (string.IsNullOrWhiteSpace(releaseNotes))
+                    {
+                        Console.Write("Release notes (leave blank to keep existing): ");
+                        releaseNotes = (Console.ReadLine() ?? string.Empty).Trim();
+                    }
+                }
+
+                foreach (string tag in locales)
+                {
+                    texts[tag] = new PortalSubmission.LocaleText(
+                        tag, descriptionOverride, releaseNotes,
+                        string.IsNullOrWhiteSpace(name) ? null : name,
+                        string.IsNullOrWhiteSpace(shortDesc) ? null : shortDesc,
+                        features.Length > 0 ? features : null,
+                        string.IsNullOrWhiteSpace(effectiveDevStudio) ? null : effectiveDevStudio);
+                }
+            }
+
+            string profileDir = PortalSession.DefaultProfileDir(ctx.AppId);
+            if (string.IsNullOrWhiteSpace(progressFile))
+            {
+                progressFile = Path.Combine(Path.GetTempPath(), $"portal-listing-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.jsonl");
+            }
+
+            if (dryRun)
+            {
+                if (format == "json")
+                {
+                    EmitJson(new
+                    {
+                        tool = CliConstants.ToolName,
+                        version = CliConstants.Version,
+                        command = "store fill-listing",
+                        dryRun = true,
+                        storeId,
+                        submissionId = string.IsNullOrWhiteSpace(submissionId) ? null : submissionId,
+                        engine,
+                        locales = texts.Values.Select(t => new
+                        {
+                            tag = t.Tag,
+                            hasName = !string.IsNullOrWhiteSpace(t.Name),
+                            descLen = t.Description.Length,
+                            shortLen = t.ShortDescription?.Length ?? 0,
+                            featuresCount = t.Features?.Count ?? 0,
+                            notesLen = t.Notes.Length,
+                            devStudio = t.DevStudio,
+                        }),
+                    });
+                }
+                else
+                {
+                    Console.WriteLine($"DRYRUN fill-listing OK (store={storeId}, submission={(string.IsNullOrWhiteSpace(submissionId) ? "auto-discover" : submissionId)}, engine={engine}):");
+                    foreach (var t in texts.Values.OrderBy(x => x.Tag, StringComparer.OrdinalIgnoreCase))
+                    {
+                        Console.WriteLine($"  {t.Tag}: name={(t.Name ?? "(keep)")}, desc={t.Description.Length}c, short={t.ShortDescription?.Length ?? 0}c, features={t.Features?.Count ?? 0}, notes={t.Notes.Length}c, devStudio='{t.DevStudio ?? "(keep)"}'");
+                    }
+                }
+
+                return ExitCodes.Success;
+            }
+
+            var plan = new PortalSubmission.DirectListingPlan(
+                storeId, submissionId, texts, profileDir, headed, noLoginAssist,
+                loginTimeoutSec, progressFile, new PortalSubmission.Site(), engine,
+                string.IsNullOrWhiteSpace(effectiveDevStudio) ? null : effectiveDevStudio);
+            PortalSubmission.RunResult result = PortalSubmission.RunFillListingAsync(plan, Console.WriteLine)
+                .GetAwaiter().GetResult();
+
+            if (format == "json")
+            {
+                EmitJson(new
+                {
+                    tool = CliConstants.ToolName,
+                    version = CliConstants.Version,
+                    command = "store fill-listing",
+                    dryRun = false,
+                    storeId,
+                    submissionId,
+                    steps = result.Steps,
+                    progressFile,
+                });
+            }
+            else
+            {
+                DevCli.Commands.CliConsole.Success(
+                    $"Updated listing fields for {texts.Count} locale(s) in submission {submissionId}.", noAnsi);
+            }
+
+            return ExitCodes.Success;
+        }
+        catch (DecoException ex)
+        {
+            EmitStoreError(ex, format);
+            return ex.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error: {ex.Message}");
+            return ExitCodes.Error;
+        }
+    }
+
+    private static void TrySendCertNotify(string notifyTopic, string title, string message, string priority, string tags)
+    {
+        string target = !string.IsNullOrWhiteSpace(notifyTopic)
+            ? notifyTopic
+            : Environment.GetEnvironmentVariable("DECO_NOTIFY_TOPIC")
+              ?? Environment.GetEnvironmentVariable("DECO_NOTIFY_WEBHOOK")
+              ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return;
+        }
+
+        try
+        {
+            new NotifyClient().SendAsync(new NotifyMessage.Request(target, title, message, priority, tags))
+                .GetAwaiter().GetResult();
+        }
+        catch
+        {
+            // Push notification failure must never mask certification status exit code.
         }
     }
 

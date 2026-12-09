@@ -47,16 +47,16 @@ public static partial class HelpColorizer
 
             first = false;
             string trimmed = line.Trim();
-            if (trimmed is "Description:" or "Usage:" or "Options:" or "Commands:" or "Arguments:")
+            if (trimmed is "Description:" or "Usage:" or "Options:" or "Commands:" or "Arguments:" or "Examples:" or "Tips:")
             {
                 section = trimmed.TrimEnd(':');
                 sb.Append(Yellow).Append(line).Append(Reset);
             }
-            else if (section == "Description")
+            else if (section is "Description" or "Tips")
             {
                 sb.Append(string.IsNullOrWhiteSpace(line) ? line : Gray + line + Reset);
             }
-            else if (section == "Usage")
+            else if (section is "Usage" or "Examples")
             {
                 sb.Append(string.IsNullOrWhiteSpace(line) ? line : Cyan + line + Reset);
             }

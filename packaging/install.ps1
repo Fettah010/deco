@@ -230,7 +230,9 @@ if ($PSCmdlet.ShouldProcess($InstallDir, 'Install deco'))
     # Single file, native libraries self-extract on first run: the install
     # dir holds exactly one file (deco.exe). Framework-dependent (needs the
     # .NET 11 runtime, preflighted above) for small size + fast startup.
-    & dotnet publish $csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o $publishDir --nologo -v minimal
+    # ILLinkTargetsPath cleared: see build-installer.ps1 (11.0.0 ILLink package
+    # props point at a missing targets file; linking is unused without trimming).
+    & dotnet publish $csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:ILLinkTargetsPath= -o $publishDir --nologo -v minimal
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed (exit $LASTEXITCODE)." }
     $exe = Join-Path $publishDir 'deco.exe'
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Publish produced no deco.exe.' }

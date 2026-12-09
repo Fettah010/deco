@@ -1,0 +1,144 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace DevCli.Infrastructure.Tests;
+
+public sealed class McpToolsTests : IDisposable
+{
+    private readonly string _tmp;
+
+    public McpToolsTests()
+    {
+        _tmp = Path.Combine(Path.GetTempPath(), "deco-mcp-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_tmp);
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_tmp, recursive: true);
+        }
+        catch
+        {
+        }
+    }
+
+    [Fact]
+    public void GetRemediation_ReturnsActionableJson()
+    {
+        string json = DecoMcpTools.GetRemediation("portal-shots-order");
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("portal-shots-order", doc.RootElement.GetProperty("reason").GetString());
+        Assert.Contains("01-", doc.RootElement.GetProperty("remediation").GetString()!);
+    }
+
+    [Fact]
+    public void GetProjectInfo_ResolvesManifest()
+    {
+        File.WriteAllText(Path.Combine(_tmp, ".devcli.json"), """{"appId":"TestMcpApp","devStudio":"fettah"}""");
+        string json = DecoMcpTools.GetProjectInfo(_tmp);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("TestMcpApp", doc.RootElement.GetProperty("appId").GetString());
+        Assert.Equal("fettah", doc.RootElement.GetProperty("devStudio").GetString());
+    }
+
+    [Fact]
+    public void ValidateLanguageShots_ReturnsOrderedFiles()
+    {
+        string en = Path.Combine(_tmp, "en-US");
+        Directory.CreateDirectory(en);
+        File.WriteAllBytes(Path.Combine(en, "10-end.png"), [1]);
+        File.WriteAllBytes(Path.Combine(en, "2-mid.png"), [1]);
+        File.WriteAllBytes(Path.Combine(en, "1-start.png"), [1]);
+
+        string json = DecoMcpTools.ValidateLanguageShots(_tmp);
+        using var doc = JsonDocument.Parse(json);
+        Assert.True(doc.RootElement.GetProperty("valid").GetBoolean());
+        var files = doc.RootElement.GetProperty("locales").GetProperty("en-US")
+            .EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Equal(["1-start.png", "2-mid.png", "10-end.png"], files);
+    }
+
+    [Fact]
+    public void ParseWackReport_EvaluatesPolicy()
+    {
+        string xmlPath = Path.Combine(_tmp, "wack.xml");
+        File.WriteAllText(xmlPath, """
+            <REPORT OVERALL_RESULT="PASS">
+              <REQUIREMENT>
+                <TEST NAME="App manifest" RESULT="PASS" OPTIONAL="FALSE" />
+                <TEST NAME="Optional check" RESULT="FAIL" OPTIONAL="TRUE" />
+              </REQUIREMENT>
+            </REPORT>
+            """);
+
+        string strictJson = DecoMcpTools.ParseWackReport(xmlPath, "strict");
+        using var strictDoc = JsonDocument.Parse(strictJson);
+        Assert.False(strictDoc.RootElement.GetProperty("passed").GetBoolean());
+
+        string reqJson = DecoMcpTools.ParseWackReport(xmlPath, "required-only");
+        using var reqDoc = JsonDocument.Parse(reqJson);
+        Assert.True(reqDoc.RootElement.GetProperty("passed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task McpStdioServer_HandlesInitializeToolsListAndToolCallOnCleanStdout()
+    {
+        string decoDll = Path.Combine(AppContext.BaseDirectory, "deco.dll");
+        Assert.True(File.Exists(decoDll), $"Expected {decoDll} alongside test assembly.");
+
+        var psi = new ProcessStartInfo("dotnet", $"\"{decoDll}\" mcp")
+        {
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        using var proc = Process.Start(psi)!;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        Task<string> stderrTask = proc.StandardError.ReadToEndAsync(cts.Token);
+
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"xunit","version":"1.0"}}}""");
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"deco_portal_remediation","arguments":{"reason":"portal-login-needed"}}}""");
+        await proc.StandardInput.FlushAsync(cts.Token);
+
+        var lines = new List<string>();
+        while (lines.Count < 3)
+        {
+            string? line = await proc.StandardOutput.ReadLineAsync(cts.Token);
+            if (line is null)
+            {
+                break;
+            }
+
+            if (!string.IsNullOrWhiteSpace(line))
+            {
+                lines.Add(line);
+            }
+        }
+
+        proc.StandardInput.Close();
+        string stderr = await stderrTask;
+        await proc.WaitForExitAsync(cts.Token);
+
+        Assert.Equal(0, proc.ExitCode);
+        Assert.Equal(3, lines.Count);
+
+        // Every stdout line must be valid JSON-RPC (no stray logs on stdout).
+        foreach (string line in lines)
+        {
+            using var _ = JsonDocument.Parse(line);
+        }
+
+        Assert.Contains("\"tools\"", lines[1]);
+        Assert.Contains("deco_store_inspect", lines[1]);
+        Assert.Contains("deco_security_audit", lines[1]);
+        Assert.Contains("deco store portal-auth", lines[2]);
+        Assert.NotEmpty(stderr);
+    }
+}

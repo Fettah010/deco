@@ -116,4 +116,34 @@ public sealed class PortalSubmissionTests : IDisposable
         Assert.True(PortalSubmission.ShouldSkipMatchingLocale(baseline, local, "fettah", [@"C:\shots\02.png", @"C:\shots\01.png"], checkShots: false));
         Assert.False(PortalSubmission.ShouldSkipMatchingLocale(null, local, "fettah", shots, checkShots: true));
     }
+
+    [Theory]
+    [InlineData("Executable doesn't exist at C:\\ms-playwright\\chromium", true)]
+    [InlineData("Please run playwright install", true)]
+    [InlineData("Driver not found in bin", true)]
+    [InlineData("Timeout waiting for selector", false)]
+    [InlineData("", false)]
+    public void IsMissingBrowserError_Classifies(string msg, bool expected)
+    {
+        Assert.Equal(expected, PortalDriver.IsMissingBrowserError(msg));
+    }
+
+    [Theory]
+    [InlineData("https://login.microsoftonline.com/common/oauth2", "Sign in", true)]
+    [InlineData("https://account.microsoft.com/auth", "Microsoft", true)]
+    [InlineData("https://partner.microsoft.com/en-us/dashboard", "Sign in to your account", true)]
+    [InlineData("https://partner.microsoft.com/en-us/dashboard/products/9P6W", "Partner Center", false)]
+    public void IsLoginWall_Classifies(string url, string title, bool expected)
+    {
+        Assert.Equal(expected, PortalDriver.IsLoginWall(url, title));
+    }
+
+    [Fact]
+    public void ExtractPendingSubmissionId_ParsesId()
+    {
+        Assert.Equal("1152921505702629214", PortalSubmission.ExtractPendingSubmissionId("{\"id\":\"1152921505702629214\"}"));
+        Assert.Equal("999", PortalSubmission.ExtractPendingSubmissionId("{\"Id\":\"999\"}"));
+        Assert.Null(PortalSubmission.ExtractPendingSubmissionId("{}"));
+        Assert.Null(PortalSubmission.ExtractPendingSubmissionId(""));
+    }
 }

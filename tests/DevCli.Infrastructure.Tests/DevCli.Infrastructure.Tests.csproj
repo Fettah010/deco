@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\DevCli\DevCli.csproj" />
     <ProjectReference Include="..\..\src\DevCli.Infrastructure\DevCli.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\DevCli.Core\DevCli.Core.csproj" />
   </ItemGroup>

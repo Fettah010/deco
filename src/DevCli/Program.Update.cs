@@ -14,6 +14,7 @@ static partial class Program
         bool install,
         bool yes,
         bool dryRun,
+        bool requireAttestation,
         CancellationToken cancellationToken)
     {
         if (!ValidateGlobals(verbosity, format, out string globalError))
@@ -160,6 +161,22 @@ static partial class Program
                 }
 
                 await client.DownloadAndVerifyInstallerAsync(result.Release, installerPath, cancellationToken).ConfigureAwait(false);
+                var attest = await new AttestationVerifier().VerifyAsync(installerPath, "Fettah010/deco", cancellationToken).ConfigureAwait(false);
+                if (attest.Verified)
+                {
+                    if (!IsJson(format))
+                    {
+                        Console.WriteLine(attest.Detail);
+                    }
+                }
+                else if (requireAttestation || !attest.Skipped)
+                {
+                    return WriteUpdateError(
+                        $"Artifact attestation verification failed: {attest.Detail}",
+                        "update-attestation-failed",
+                        ExitCodes.Error,
+                        format);
+                }
                 new PowerShellUpdateInstallerLauncher().LaunchAfterParentExit(
                     helperPath,
                     installerPath,

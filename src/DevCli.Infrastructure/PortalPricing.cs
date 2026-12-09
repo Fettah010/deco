@@ -28,7 +28,8 @@ public static class PortalPricing
         string RunDir,
         bool SkipLogin,
         string AvailabilityUrlOverride,
-        PortalSubmission.Site SiteConfig);
+        PortalSubmission.Site SiteConfig,
+        string Engine = "auto");
 
     public sealed record BasePrice(
         string Currency, string Price,
@@ -826,34 +827,22 @@ public static class PortalPricing
         PortalDriver.Session? session = null;
         try
         {
-            session = await PortalDriver.LaunchAsync(plan.ProfileDir, plan.Headed, trace: true, log, ct);
+            session = await PortalDriver.LaunchAsync(plan.ProfileDir, plan.Headed, trace: true, log, ct, plan.Engine);
             IPage page = session.Page;
             manifest["engine"] = session.Engine;
 
             progress.Step("login");
-            bool loggedIn;
             if (plan.SkipLogin)
             {
-                loggedIn = true;
+                log?.Invoke("  login: skipped (--skip-login)");
             }
             else
             {
-                await page.GotoAsync(PortalSession.DashboardUrl, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-                loggedIn = await PortalDriver.WaitForLoginAsync(page, 75, null);
-                if (!loggedIn && !plan.Headed && !plan.NoLoginAssist && Environment.UserInteractive)
-                {
-                    log?.Invoke("  headless session is not logged in: popping ONE visible window for sign-in...");
-                    Func<Task> close = session.Close;
-                    (page, close) = await PortalDriver.LoginAssistAsync(close, plan.ProfileDir, plan.LoginTimeoutSec, log);
-                    session = new PortalDriver.Session(page, close, session.Engine, session.TracePath);
-                    loggedIn = await PortalDriver.WaitForLoginAsync(page, 75, null);
-                }
-            }
-
-            if (!loggedIn)
-            {
-                throw new Core.DecoException("Login still needed (non-interactive run, or the assist window timed out).",
-                    "portal-login-needed", Core.ExitCodes.UsageOrAuthNeeded);
+                Func<Task> close = session.Close;
+                (page, close) = await PortalDriver.EnsureAuthenticatedAsync(
+                    page, close, plan.ProfileDir, plan.Headed, plan.NoLoginAssist,
+                    plan.LoginTimeoutSec, plan.Engine, PortalSession.DashboardUrl, log);
+                session = new PortalDriver.Session(page, close, session.Engine, session.TracePath, session.FlushStorage);
             }
 
             StepDone("login-ok");
