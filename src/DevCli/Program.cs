@@ -1430,6 +1430,13 @@ static partial class Program
         root.Subcommands.Add(completions);
         completions.SetAction((ParseResult pr) => RunCompletions(root, pr.GetValue(cmShell) ?? "powershell"));
 
+        var ui = new Command("ui", "Open the interactive full-screen TUI (command browser, live output, history).");
+        root.Subcommands.Add(ui);
+        ui.SetAction((ParseResult pr) => RunUi(
+            root,
+            pr.GetValue(projectOption),
+            pr.GetValue(verbosityOption) ?? "normal",
+            pr.GetValue(noAnsiOption)));
         // Colorized --help at every level (single choke point: root's
         // HelpOption action covers subcommands too). Layout stays 100%
         // System.CommandLine; only the tinting is ours (gray explanations,

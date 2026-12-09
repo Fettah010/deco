@@ -24,6 +24,7 @@
     <ProjectReference Include="..\DevCli.Core\DevCli.Core.csproj" />
     <ProjectReference Include="..\DevCli.Commands\DevCli.Commands.csproj" />
     <ProjectReference Include="..\DevCli.Infrastructure\DevCli.Infrastructure.csproj" />
+    <ProjectReference Include="..\DevCli.Tui\DevCli.Tui.csproj" />
   </ItemGroup>
 
   <ItemGroup>

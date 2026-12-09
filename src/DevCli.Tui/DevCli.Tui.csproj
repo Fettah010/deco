@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>DevCli.Tui</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DevCli.Core\DevCli.Core.csproj" />
+    <ProjectReference Include="..\DevCli.Infrastructure\DevCli.Infrastructure.csproj" />
+    <ProjectReference Include="..\DevCli.Commands\DevCli.Commands.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Pinned stable v2 (not v1). 2.5.0 keeps Microsoft.Extensions at 10.0.x,
+         which matches the executable's 10.0.12 references; 2.6.0 requires
+         Microsoft.Extensions 11.0.0 and would force NU1605 downgrades. -->
+    <PackageReference Include="Terminal.Gui" Version="2.5.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The headless smoke test drives the real shell/screens through the ANSI
+         driver, so the UI must be reachable without becoming public API. -->
+    <InternalsVisibleTo Include="DevCli.Tui.Tests" />
+  </ItemGroup>
+
+</Project>
