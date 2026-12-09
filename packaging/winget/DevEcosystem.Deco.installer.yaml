@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: DevEcosystem.Deco
-PackageVersion: 0.8.0
+PackageVersion: 0.9.0
 Platform:
 - Windows.Desktop
 MinimumOSVersion: 10.0.26100.0
@@ -10,8 +10,8 @@ InstallModes:
 Installers:
 - Architecture: x64
   InstallerType: inno
-  InstallerUrl: https://github.com/Fettah010/deco/releases/download/v0.8.0/deco-0.8.0-win-x64-setup.exe
-  InstallerSha256: 1831e86b2b64f03ece776d7b506a51ba89ca277e493e08c2bdc715747dfaac5a
+  InstallerUrl: https://github.com/Fettah010/deco/releases/download/v0.9.0/deco-0.9.0-win-x64-setup.exe
+  InstallerSha256: bfe7efcc6bdd1aa7664181b5e31b21fe47b48319a4f7096f7f030ef3e65a1bb0
   Scope: user
   InstallerSwitches:
     Silent: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
@@ -20,7 +20,7 @@ Installers:
   AppsAndFeaturesEntries:
   - DisplayName: deco (DevEcosystem Commander)
     Publisher: DevEcosystem
-    DisplayVersion: 0.8.0
+    DisplayVersion: 0.9.0
     ProductCode: '{C7FBE6B5-A8D0-4C6C-A5C2-75D3B4BB9F01}_is1'
     InstallerType: inno
 ManifestType: installer

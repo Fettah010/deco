@@ -8,6 +8,43 @@ All notable changes to `deco` (DevEcosystem Commander).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09 — interactive TUI, MCP server & portal drivers
+
+### Added
+
+- `deco ui`: interactive full-screen TUI (Terminal.Gui 2.5.0) — dashboard with
+  resolved project context, project picker with folder browse and recents,
+  Health/Build/VM & Sandbox/Store/Release sections, a searchable command
+  palette (`Ctrl+K` or `/`), live streamed command output with
+  cancellation-as-interruption, bounded redacted execution history with
+  filtering, and local preferences (theme, default project folder). The TUI
+  launches the same `deco` binary as a child process and refuses to start
+  when stdin/stdout is redirected; existing commands are unchanged.
+- `deco mcp`: run deco as a Model Context Protocol stdio server so AI agents
+  can drive the command surface.
+- Store portal driver commands: `store portal-setup` (CloakBrowser/Playwright
+  prerequisites), `store price` (direct base-currency/price setting with
+  auto-discovered store/submission IDs), `store upload-shots` (ordered
+  screenshot upload from language folders), and `store fill-listing` (listing
+  fields from flags or ListingSource). Portal commands accept
+  `--engine <auto|cloak|edge>`.
+- `update --require-attestation`: verify the GitHub Artifact Attestation via
+  `gh attestation verify` before launching the installer.
+- `store listings --grammar-check`: listing copy checks through the free
+  LanguageTool public API.
+- `store cert-watch --notify-topic`: ntfy.sh topic or webhook URL (or
+  `DECO_NOTIFY_TOPIC`) for terminal certification alerts.
+- Supply-chain audit support (attestation verification and dependency client)
+  behind the update and audit flows; see
+  `docs/FREE-APIS-AND-ECOSYSTEM-INTEGRATIONS.md`.
+
+### Fixed
+
+- Self-contained publish on SDK 11.0.100 failed with MSB4019 (the 11.0.0
+  ILLink package props point at a targets file that no longer ships);
+  packaging scripts now clear `ILLinkTargetsPath`, which is unused because
+  nothing enables trimming.
+
 ## [0.8.0] - 2026-12-07 — agentic Store pipeline hardening & .NET 11
 
 ### Added

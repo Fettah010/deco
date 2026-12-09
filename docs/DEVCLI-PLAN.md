@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer); **v0.6.1 RELEASED** (default update install flow); **v0.7.0 RELEASED** (distribution reliability and first-use proof; local WinGet install/upgrade are reported as passed; the updater result conflicts with the changelog and needs evidence reconciliation; upstream PR #498759 is open and requires review, while package-ID correlation remains pending; see [plan](V0.7.0-PLAN.md)); **v0.8.0 PROPOSED** (distribution-channel confidence; see [proposal](V0.8.0-PLAN.md); no implementation or release authorized).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer); **v0.6.1 RELEASED** (default update install flow); **v0.7.0 RELEASED** (distribution reliability and first-use proof; local WinGet install/upgrade are reported as passed; the updater result conflicts with the changelog and needs evidence reconciliation; upstream PR #498759 is open and requires review, while package-ID correlation remains pending; see [plan](V0.7.0-PLAN.md)); **v0.8.0 PROPOSED** (distribution-channel confidence; see [proposal](V0.8.0-PLAN.md); no implementation or release authorized); **v0.9.0 PREPARED** (interactive TUI `deco ui`, `deco mcp` server, ecosystem integrations, portal driver commands; version fields synchronized, installer built from this tree — GitHub publication pending).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -381,7 +381,7 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   match, leaving ID correlation and ID-based uninstall unverified. Draft
   upstream submission #498759 is open and awaiting review/acceptance.
 
-### v0.8.0 — interactive TUI (`deco ui`)
+### v0.9.0 — interactive TUI (`deco ui`), MCP server & portal drivers
 
 * Added `src/DevCli.Tui` (Terminal.Gui **2.5.0**, v2 API) and `deco ui`; the
   TUI is a presentation layer only — its command list is the live
@@ -399,11 +399,18 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
 * Headless render test drives the real shell through the ANSI driver at 120x40,
   captures cells, resizes to 54x20, and asserts the nav collapses.
 * `dotnet build DevCli.slnx -c Release` → **0 warnings, 0 errors**;
-  `dotnet test DevCli.slnx -c Release` → **559/559 passed** (52 Core,
-  333 Commands, 111 Infrastructure, 63 TUI). `dotnet publish` includes
-  `Terminal.Gui.dll`. Interactive `deco ui` was not exercised on a live
-  terminal in this pass; the redirected-terminal refusal (exit 2) and the
-  rendered cell buffers are the recorded proof.
+  `dotnet test DevCli.slnx -c Release` → **571/571 passed** (52 Core,
+  333 Commands, 111 Infrastructure, 75 TUI). The self-contained published
+  `deco.exe` and the silently installed binary were both driven under a
+  ConPTY pseudo-terminal: dashboard/nav/quick actions rendered and Ctrl+Q
+  exited 0; redirected `deco ui` refuses with exit 2. A human pass over
+  `deco ui` in Windows Terminal followed. Spec gaps closed in the same pass:
+  history filtering, redacted copy-log, folder browse, default project
+  folder setting, `/` palette shortcut, and `release store --list-stages`
+  in Release Center. The same milestone ships `deco mcp`, ecosystem
+  integrations (supply-chain audit, attestation, LanguageTool, ntfy), and
+  the portal driver commands (`portal-setup`, `price`, `upload-shots`,
+  `fill-listing`).
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
