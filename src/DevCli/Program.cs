@@ -13,6 +13,23 @@ static partial class Program
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
+    // Shared option factories for the portal command family: identical options
+    // were re-declared per command with drifting descriptions.
+    private static Option<string> StoreIdOption(string description = "Store Product ID (default: manifest storeAppId).") =>
+        new("--store-id") { Description = description };
+
+    private static Option<string> SubmissionIdOption(string description = "Pending submission ID (default: auto-discovered via msstore).") =>
+        new("--submission-id") { Description = description };
+
+    private static Option<string> EngineOption() =>
+        new("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
+
+    private static Option<bool> HeadedOption(string description = "Force a visible window (debugging).") =>
+        new("--headed") { Description = description };
+
+    private static Option<bool> NoLoginAssistOption(string description = "Never pop the login window (exit 2 instead; CI).") =>
+        new("--no-login-assist") { Description = description };
+
     static async Task<int> Main(string[] args)
     {
         var projectOption = new Option<string>("--project")
@@ -73,7 +90,7 @@ static partial class Program
 
         var init = new Command("init", "Initialize a repo for deco (writes .devcli.json + Scripts/dev.ps1). E.g. deco init --app-id MyApp --locales en-US,fr-FR");
         var iAppId = new Option<string>("--app-id") { Description = "App ID (default: manifest, csproj, or folder name)." };
-        var iStoreId = new Option<string>("--store-id") { Description = "Store Product ID (optional)." };
+        var iStoreId = StoreIdOption("Store Product ID (optional).");
         var iCsproj = new Option<string>("--csproj") { Description = "Main .csproj path (default: auto-detected)." };
         var iLocales = new Option<string>("--locales") { Description = "Comma-separated BCP-47 locales (default: en-US)." };
         var iVmName = new Option<string>("--vm-name") { Description = "Capture VM name (optional)." };
@@ -808,20 +825,20 @@ static partial class Program
         var ptShots = new Option<string>("--shots") { Description = "Screenshots dir or matrix root (siblings auto-discovered)." };
         var ptNotes = new Option<string>("--release-notes") { Description = "Release-notes text override (en-US only)." };
         var ptPublishMode = new Option<string>("--publish-mode") { Description = "Immediate|Manual (default: Manual)." };
-        var ptStoreId = new Option<string>("--store-id") { Description = "Store Product ID (required)." };
+        var ptStoreId = StoreIdOption("Store Product ID (required).");
         var ptProfile = new Option<string>("--profile") { Description = "Browser profile dir (default: %LocalAppData%/<App>/portal-profile)." };
         var ptVersion = new Option<string>("--version") { Description = "Listing version (default: csproj InformationalVersion)." };
         var ptListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir or <repo>/Store/ListingSource)." };
         var ptAutoConfirm = new Option<bool>("--auto-confirm") { Description = "Auto-confirm all checkpoints, including final review (pair with --stop-before-submit to inspect first)." };
-        var ptHeaded = new Option<bool>("--headed") { Description = "Force a visible window (debugging)." };
-        var ptNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Never pop the login window (exit 2 instead; CI)." };
+        var ptHeaded = HeadedOption();
+        var ptNoLoginAssist = NoLoginAssistOption();
         var ptSkipShots = new Option<bool>("--skip-shots") { Description = "Do not upload listing images." };
         var ptSkipPackages = new Option<bool>("--skip-packages") { Description = "Do not upload the package (draft must have staged packages)." };
         var ptCertified = new Option<bool>("--certified-confirmed") { Description = "Confirm 'certified' wording cross-check done." };
         var ptLoginTimeout = new Option<int>("--login-timeout") { Description = "Manual sign-in wait seconds (default: 600)." };
         var ptProgress = new Option<string>("--progress-json") { Description = "JSONL progress file (default: temp)." };
-        var ptEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
-        var ptSubmissionId = new Option<string>("--submission-id") { Description = "Resume an existing PendingCommit submission ID." };
+        var ptEngine = EngineOption();
+        var ptSubmissionId = SubmissionIdOption("Resume an existing PendingCommit submission ID.");
         var ptLocales = new Option<string>("--locales") { Description = "Comma-separated locale subset to process (default: project locales)." };
         var ptStopBeforeSubmit = new Option<bool>("--stop-before-submit") { Description = "Save and verify draft, then stop before clicking Submit." };
         var ptSkipMatchingLocales = new Option<bool>("--skip-matching-locales") { Description = "Skip locales whose remote API baseline already matches local content." };
@@ -883,8 +900,8 @@ static partial class Program
             pr.GetValue(ptSelfTest)));
 
         var portalPrice = new Command("portal-price", "Partner Center base-price driver (CloakBrowser/Playwright, step screenshots; default is read-only diagnose). E.g. deco store portal-price --store-id 9ABCDEF12345 --submission-id 123 --currency \"EUR - France\" --price \"€ 2.99\" --apply");
-        var ppStoreId = new Option<string>("--store-id") { Description = "Store Product ID (required)." };
-        var ppSubmission = new Option<string>("--submission-id") { Description = "Pending submission ID (required; from the portal URL or cert-watch)." };
+        var ppStoreId = StoreIdOption("Store Product ID (required).");
+        var ppSubmission = SubmissionIdOption("Pending submission ID (required; from the portal URL or cert-watch).");
         var ppCurrency = new Option<string>("--currency") { Description = "Base-price currency label (e.g. \"EUR - France\"). Required for --apply." };
         var ppPrice = new Option<string>("--price") { Description = "Base retail price label (e.g. \"€ 2.99\"). Required for --apply; never guessed." };
         var ppProfile = new Option<string>("--profile-dir") { Description = "Browser profile dir (default: %LocalAppData%/<App>/portal-profile)." };
@@ -892,11 +909,11 @@ static partial class Program
         var ppSubmit = new Option<bool>("--submit") { Description = "Submit for certification in the portal after verified pricing (requires --apply). Starts certification." };
         var ppAllowFree = new Option<bool>("--allow-free") { Description = "Allow setting a Free-shaped price (refused by default)." };
         var ppAutoConfirm = new Option<bool>("--auto-confirm") { Description = "Auto-confirm the apply/commit checkpoints." };
-        var ppHeaded = new Option<bool>("--headed") { Description = "Force a visible window (debugging)." };
-        var ppNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Never pop the login window (exit 2 instead; CI)." };
+        var ppHeaded = HeadedOption();
+        var ppNoLoginAssist = NoLoginAssistOption();
         var ppLoginTimeout = new Option<int>("--login-timeout-sec") { Description = "Manual sign-in wait seconds (default: 600)." };
         var ppRunDir = new Option<string>("--run-dir") { Description = "Step screenshots + manifest dir (default: temp)." };
-        var ppEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
+        var ppEngine = EngineOption();
         var ppDryRun = new Option<bool>("--dry-run") { Description = "Print the plan, change nothing (no browser)." };
         var ppSelfTest = new Option<bool>("--self-test") { Description = "Behavioral fixture E2E on local pages (no Partner Center contact)." };
         portalPrice.Options.Add(ppStoreId);
@@ -939,15 +956,15 @@ static partial class Program
             pr.GetValue(ppSelfTest)));
 
         var directPrice = new Command("price", "Set Partner Center base currency and retail price directly (interactive if omitted, auto-discovers store/submission IDs). E.g. deco store price --currency \"EUR - France\" --price \"€ 2.99\"");
-        var dpStoreId = new Option<string>("--store-id") { Description = "Store Product ID (default: manifest storeAppId)." };
-        var dpSubmission = new Option<string>("--submission-id") { Description = "Pending submission ID (default: auto-discovered via msstore)." };
+        var dpStoreId = StoreIdOption();
+        var dpSubmission = SubmissionIdOption();
         var dpCurrency = new Option<string>("--currency") { Description = "Currency label or code (prompted interactively if omitted)." };
         var dpPrice = new Option<string>("--price") { Description = "Retail price label or amount (prompted interactively if omitted)." };
         var dpSubmit = new Option<bool>("--submit") { Description = "Submit for certification after verified price save." };
         var dpAllowFree = new Option<bool>("--allow-free") { Description = "Allow setting a Free-shaped price." };
-        var dpEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
-        var dpHeaded = new Option<bool>("--headed") { Description = "Force a visible browser window." };
-        var dpNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Fail instead of popping a sign-in window." };
+        var dpEngine = EngineOption();
+        var dpHeaded = HeadedOption("Force a visible browser window.");
+        var dpNoLoginAssist = NoLoginAssistOption("Fail instead of popping a sign-in window.");
         var dpDryRun = new Option<bool>("--dry-run") { Description = "Preview target price and auto-discovered IDs without opening a browser." };
         directPrice.Options.Add(dpStoreId);
         directPrice.Options.Add(dpSubmission);
@@ -980,12 +997,12 @@ static partial class Program
         uploadShots.Aliases.Add("shots-upload");
         var usFolder = new Option<string>("--folder") { Description = "Screenshots folder containing language subfolders (e.g. en-US/01-home.png) or a single language folder." };
         usFolder.Aliases.Add("--dir");
-        var usStoreId = new Option<string>("--store-id") { Description = "Store Product ID (default: manifest storeAppId)." };
-        var usSubmission = new Option<string>("--submission-id") { Description = "Pending submission ID (default: auto-discovered via msstore)." };
+        var usStoreId = StoreIdOption();
+        var usSubmission = SubmissionIdOption();
         var usLocales = new Option<string>("--locales") { Description = "Comma-separated locale subset (default: all discovered language folders)." };
-        var usEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
-        var usHeaded = new Option<bool>("--headed") { Description = "Force a visible browser window." };
-        var usNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Fail instead of popping a sign-in window." };
+        var usEngine = EngineOption();
+        var usHeaded = HeadedOption("Force a visible browser window.");
+        var usNoLoginAssist = NoLoginAssistOption("Fail instead of popping a sign-in window.");
         var usLoginTimeout = new Option<int>("--login-timeout") { Description = "Manual sign-in wait seconds (default: 600)." };
         var usProgress = new Option<string>("--progress-json") { Description = "JSONL progress file (default: temp)." };
         var usDryRun = new Option<bool>("--dry-run") { Description = "Validate folder names and numbered image order without opening a browser." };
@@ -1018,8 +1035,8 @@ static partial class Program
 
         var fillListing = new Command("fill-listing", "Fill Partner Center listing fields (name, description, short description, features, release notes, devStudio) directly or from ListingSource. E.g. deco store fill-listing --locale en-US --short-description \"Fast local PDF tool\"");
         fillListing.Aliases.Add("listing-fill");
-        var flStoreId = new Option<string>("--store-id") { Description = "Store Product ID (default: manifest storeAppId)." };
-        var flSubmission = new Option<string>("--submission-id") { Description = "Pending submission ID (default: auto-discovered via msstore)." };
+        var flStoreId = StoreIdOption();
+        var flSubmission = SubmissionIdOption();
         var flLocale = new Option<string>("--locale") { Description = "Target locale(s), comma-separated (default: project locales or en-US)." };
         var flName = new Option<string>("--name") { Description = "Product / app name override." };
         var flDescription = new Option<string>("--description") { Description = "Description text override (or path to .txt file)." };
@@ -1029,9 +1046,9 @@ static partial class Program
         var flDevStudio = new Option<string>("--dev-studio") { Description = "Developed by display name (default: manifest devStudio)." };
         var flListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir)." };
         var flVersion = new Option<string>("--version") { Description = "Listing version for release notes (default: csproj InformationalVersion)." };
-        var flEngine = new Option<string>("--engine") { Description = "Browser engine: auto|cloak|edge (default: auto)." };
-        var flHeaded = new Option<bool>("--headed") { Description = "Force a visible browser window." };
-        var flNoLoginAssist = new Option<bool>("--no-login-assist") { Description = "Fail instead of popping a sign-in window." };
+        var flEngine = EngineOption();
+        var flHeaded = HeadedOption("Force a visible browser window.");
+        var flNoLoginAssist = NoLoginAssistOption("Fail instead of popping a sign-in window.");
         var flLoginTimeout = new Option<int>("--login-timeout") { Description = "Manual sign-in wait seconds (default: 600)." };
         var flProgress = new Option<string>("--progress-json") { Description = "JSONL progress file (default: temp)." };
         var flDryRun = new Option<bool>("--dry-run") { Description = "Preview resolved listing fields without opening a browser." };
@@ -1077,7 +1094,7 @@ static partial class Program
             pr.GetValue(flDryRun)));
 
         var inspect = new Command("inspect", "Inspect the remote Partner Center submission draft and diff against local sources. E.g. deco store inspect --store-id 9P6W3CDKNPMH --format json");
-        var inStoreId = new Option<string>("--store-id") { Description = "Store Product ID (default: manifest storeAppId)." };
+        var inStoreId = StoreIdOption();
         var inVersion = new Option<string>("--version") { Description = "Listing version for local diff (default: csproj InformationalVersion)." };
         var inListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir or <repo>/Store/ListingSource)." };
         var inShots = new Option<string>("--shots") { Description = "Screenshots dir or matrix root for local diff." };
