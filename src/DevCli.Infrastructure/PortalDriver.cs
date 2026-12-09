@@ -105,41 +105,15 @@ public static class PortalDriver
                     profileDir,
                     new LaunchContextOptions { Headless = !headed, Humanize = true });
                 IBrowserContext cloakCtx = handle.Context;
-                if (trace)
-                {
-                    await cloakCtx.Tracing.StartAsync(new TracingStartOptions
-                    {
-                        Screenshots = true,
-                        Snapshots = true,
-                    });
-                }
+                await StartTracingAsync(cloakCtx, trace);
 
                 IPage cloakPage = await cloakCtx.NewPageAsync();
                 log?.Invoke("  engine: cloak (stealth)");
                 return new Session(cloakPage, async () =>
                 {
-                    try
-                    {
-                        if (trace)
-                        {
-                            await cloakCtx.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
-                        }
-                    }
-                    catch
-                    {
-                    }
-
+                    await StopTracingQuietlyAsync(cloakCtx, trace, tracePath);
                     await handle.CloseAsync();
-                }, "cloak", tracePath, async () =>
-                {
-                    try
-                    {
-                        await cloakCtx.StorageStateAsync();
-                    }
-                    catch
-                    {
-                    }
-                });
+                }, "cloak", tracePath, () => FlushStorageQuietlyAsync(cloakCtx));
             }
             catch (Exception ex) when (selectedEngine == PortalSession.BrowserEngine.Auto)
             {
@@ -151,26 +125,24 @@ public static class PortalDriver
         return await LaunchPlaywrightWithAutoSetupAsync(profileDir, headed, trace, tracePath, log);
     }
 
-    private static async Task<Session> LaunchPlaywrightWithAutoSetupAsync(
-        string profileDir, bool headed, bool trace, string tracePath, Action<string>? log)
+    private static BrowserTypeLaunchPersistentContextOptions ChromiumOptions(bool headed, string? channel) => new()
     {
-        var playwright = await Playwright.CreateAsync();
-        IBrowserContext? context = null;
-        string activeEngine = "msedge";
+        Channel = channel,
+        Headless = !headed,
+    };
+
+    /// <summary>Launches a persistent Chromium context; on a missing-browser error installs Chromium once and retries channel-less.</summary>
+    private static async Task<(IBrowserContext Context, string Engine)> LaunchChromiumAsync(
+        IPlaywright playwright, string profileDir, bool headed, string? channel, Action<string>? log)
+    {
         try
         {
-            context = await playwright.Chromium.LaunchPersistentContextAsync(
-                profileDir,
-                new BrowserTypeLaunchPersistentContextOptions
-                {
-                    Channel = "msedge",
-                    Headless = !headed,
-                });
+            return (await playwright.Chromium.LaunchPersistentContextAsync(profileDir, ChromiumOptions(headed, channel)), channel ?? "chromium");
         }
         catch (Exception ex) when (IsMissingBrowserError(ex.Message))
         {
-            log?.Invoke("  Playwright Edge/Chromium missing — installing Playwright Chromium automatically...");
-            int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            log?.Invoke("  Playwright browser missing \u2014 installing Playwright Chromium automatically...");
+            int rc = InstallChromium();
             if (rc != 0)
             {
                 playwright.Dispose();
@@ -179,84 +151,73 @@ public static class PortalDriver
                     "portal-driver-missing");
             }
 
-            activeEngine = "chromium";
-            context = await playwright.Chromium.LaunchPersistentContextAsync(
-                profileDir,
-                new BrowserTypeLaunchPersistentContextOptions
-                {
-                    Headless = !headed,
-                });
+            return (await playwright.Chromium.LaunchPersistentContextAsync(profileDir, ChromiumOptions(headed, null)), "chromium");
+        }
+    }
+
+    private static int InstallChromium() => Microsoft.Playwright.Program.Main(["install", "chromium"]);
+
+    private static async Task StartTracingAsync(IBrowserContext context, bool trace)
+    {
+        if (trace)
+        {
+            await context.Tracing.StartAsync(new TracingStartOptions { Screenshots = true, Snapshots = true });
+        }
+    }
+
+    private static async Task StopTracingQuietlyAsync(IBrowserContext context, bool trace, string tracePath)
+    {
+        if (!trace)
+        {
+            return;
+        }
+
+        try
+        {
+            await context.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
+        }
+        catch
+        {
+        }
+    }
+
+    private static async Task FlushStorageQuietlyAsync(IBrowserContext context)
+    {
+        try
+        {
+            await context.StorageStateAsync();
+        }
+        catch
+        {
+        }
+    }
+
+    private static async Task<Session> LaunchPlaywrightWithAutoSetupAsync(
+        string profileDir, bool headed, bool trace, string tracePath, Action<string>? log)
+    {
+        var playwright = await Playwright.CreateAsync();
+        string activeEngine;
+        IBrowserContext context;
+        try
+        {
+            (context, activeEngine) = await LaunchChromiumAsync(playwright, profileDir, headed, "msedge", log);
         }
         catch (Exception)
         {
-            // If msedge channel failed for another reason (e.g. Edge not installed), try bundled Chromium.
-            try
-            {
-                activeEngine = "chromium";
-                context = await playwright.Chromium.LaunchPersistentContextAsync(
-                    profileDir,
-                    new BrowserTypeLaunchPersistentContextOptions
-                    {
-                        Headless = !headed,
-                    });
-            }
-            catch (Exception innerEx) when (IsMissingBrowserError(innerEx.Message))
-            {
-                log?.Invoke("  installing Playwright Chromium fallback...");
-                int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
-                if (rc != 0)
-                {
-                    playwright.Dispose();
-                    throw new Core.DecoException(
-                        $"Automatic Playwright browser install failed (exit {rc}).",
-                        "portal-driver-missing");
-                }
-
-                context = await playwright.Chromium.LaunchPersistentContextAsync(
-                    profileDir,
-                    new BrowserTypeLaunchPersistentContextOptions
-                    {
-                        Headless = !headed,
-                    });
-            }
+            // msedge channel failed for a non-missing reason (e.g. Edge not
+            // installed): retry with the bundled Chromium.
+            (context, activeEngine) = await LaunchChromiumAsync(playwright, profileDir, headed, null, log);
         }
 
-        if (trace)
-        {
-            await context.Tracing.StartAsync(new TracingStartOptions
-            {
-                Screenshots = true,
-                Snapshots = true,
-            });
-        }
-
+        await StartTracingAsync(context, trace);
         IPage page = await context.NewPageAsync();
         log?.Invoke($"  engine: {activeEngine}");
         return new Session(page, async () =>
         {
-            try
-            {
-                if (trace)
-                {
-                    await context.Tracing.StopAsync(new TracingStopOptions { Path = tracePath });
-                }
-            }
-            catch
-            {
-            }
-
+            await StopTracingQuietlyAsync(context, trace, tracePath);
             await context.CloseAsync();
             playwright.Dispose();
-        }, activeEngine, tracePath, async () =>
-        {
-            try
-            {
-                await context.StorageStateAsync();
-            }
-            catch
-            {
-            }
-        });
+        }, activeEngine, tracePath, () => FlushStorageQuietlyAsync(context));
     }
 
     public static async Task<(bool CloakReady, bool PlaywrightReady)> SetupEnginesAsync(
@@ -284,7 +245,7 @@ public static class PortalDriver
         log?.Invoke("Checking/installing Playwright fallback browser...");
         try
         {
-            int rc = Microsoft.Playwright.Program.Main(["install", "chromium"]);
+            int rc = InstallChromium();
             pwReady = rc == 0;
             log?.Invoke(pwReady ? "  Playwright Chromium: ready" : $"  Playwright install exited {rc}");
         }
