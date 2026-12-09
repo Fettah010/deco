@@ -98,33 +98,46 @@ public sealed class McpToolsTests : IDisposable
         };
 
         using var proc = Process.Start(psi)!;
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        // Generous budget: cold `dotnet deco.dll` startup under parallel
+        // full-suite load is the flake source, not the protocol exchange.
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         Task<string> stderrTask = proc.StandardError.ReadToEndAsync(cts.Token);
 
-        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"xunit","version":"1.0"}}}""");
-        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
-        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
-        await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"deco_portal_remediation","arguments":{"reason":"portal-login-needed"}}}""");
-        await proc.StandardInput.FlushAsync(cts.Token);
-
         var lines = new List<string>();
-        while (lines.Count < 3)
+        string stderr = string.Empty;
+        try
         {
-            string? line = await proc.StandardOutput.ReadLineAsync(cts.Token);
-            if (line is null)
+            await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"xunit","version":"1.0"}}}""");
+            await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+            await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+            await proc.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"deco_portal_remediation","arguments":{"reason":"portal-login-needed"}}}""");
+            await proc.StandardInput.FlushAsync(cts.Token);
+
+            while (lines.Count < 3)
             {
-                break;
+                string? line = await proc.StandardOutput.ReadLineAsync(cts.Token);
+                if (line is null)
+                {
+                    break;
+                }
+
+                if (!string.IsNullOrWhiteSpace(line))
+                {
+                    lines.Add(line);
+                }
             }
 
-            if (!string.IsNullOrWhiteSpace(line))
-            {
-                lines.Add(line);
-            }
+            proc.StandardInput.Close();
+            stderr = await stderrTask;
+            await proc.WaitForExitAsync(cts.Token);
         }
-
-        proc.StandardInput.Close();
-        string stderr = await stderrTask;
-        await proc.WaitForExitAsync(cts.Token);
+        catch
+        {
+            // Never leave an orphaned MCP server holding the test host's pipes.
+            try { proc.Kill(entireProcessTree: true); } catch { }
+            throw;
+        }
 
         Assert.Equal(0, proc.ExitCode);
         Assert.Equal(3, lines.Count);

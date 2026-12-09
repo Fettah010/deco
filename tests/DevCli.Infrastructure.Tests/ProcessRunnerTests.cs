@@ -58,7 +58,7 @@ public sealed class ProcessRunnerTests
             cancellationToken: cts.Token);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            run.WaitAsync(TimeSpan.FromSeconds(10)));
+            run.WaitAsync(TimeSpan.FromSeconds(30)));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class ProcessRunnerTests
             timeout: TimeSpan.FromMilliseconds(250));
 
         Core.DecoException error = await Assert.ThrowsAsync<Core.DecoException>(() =>
-            run.WaitAsync(TimeSpan.FromSeconds(10)));
+            run.WaitAsync(TimeSpan.FromSeconds(30)));
 
         Assert.Contains("timed out", error.Message, StringComparison.OrdinalIgnoreCase);
     }

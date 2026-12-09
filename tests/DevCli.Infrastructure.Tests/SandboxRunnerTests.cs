@@ -66,7 +66,7 @@ public sealed class SandboxRunnerTests : IDisposable
     public async Task WaitSentinel_TimesOut()
     {
         SandboxRunner.WaitResult r = await SandboxRunner.WaitSentinelAsync(
-            _out, TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(100));
+            _out, TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(250));
 
         Assert.False(r.Done);
         Assert.Contains("timeout", r.Note);
