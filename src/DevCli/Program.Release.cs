@@ -123,44 +123,9 @@ static partial class Program
         }
 
         string stateFile = Path.Combine(msixDir, $"release-state-{version}.json");
-        var resumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (resume && !dryRun && File.Exists(stateFile))
-        {
-            try
-            {
-                using var state = StoreJson.Load(stateFile, "Release state");
-                if (state.RootElement.TryGetProperty("stagesDone", out var done))
-                {
-                    foreach (var s in done.EnumerateArray())
-                    {
-                        if (s.ValueKind == System.Text.Json.JsonValueKind.String)
-                        {
-                            resumed.Add(s.GetString() ?? string.Empty);
-                        }
-                    }
-                }
-            }
-            catch
-            {
-                // Unreadable state: run everything.
-            }
-        }
+        var resumed = LoadResumedStages(stateFile, resume, dryRun);
 
-        var timings = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        System.Diagnostics.Stopwatch? stageSw = null;
-        string stageCurrent = string.Empty;
-        void Stage(string name)
-        {
-            if (stageSw is not null && stageCurrent != string.Empty)
-            {
-                timings[stageCurrent] = Math.Round(stageSw.Elapsed.TotalSeconds, 1);
-            }
-
-            Console.WriteLine(string.Empty);
-            DevCli.Commands.CliConsole.Rule(name, noAnsi);
-            stageCurrent = name;
-            stageSw = System.Diagnostics.Stopwatch.StartNew();
-        }
+        var timer = new StageTimer(noAnsi);
 
         void Gate(string name, bool ok, string detail)
         {
@@ -185,44 +150,8 @@ static partial class Program
             return RunDecoChild(args, ctx.RepoRoot, timeout, logPath);
         }
 
-        void SaveCheckpoint(string stage)
-        {
-            if (dryRun)
-            {
-                return;
-            }
-
-            try
-            {
-                var done = resumed.ToList();
-                if (!done.Contains(stage, StringComparer.OrdinalIgnoreCase))
-                {
-                    done.Add(stage);
-                }
-
-                Directory.CreateDirectory(msixDir);
-                File.WriteAllText(stateFile,
-                    StoreJson.CanonicalWriter.Write(w =>
-                    {
-                        w.BeginObject();
-                        w.PropertyName("version"); w.Value(version);
-                        w.PropertyName("stagesDone");
-                        w.BeginArray();
-                        foreach (string s in done)
-                        {
-                            w.Value(s);
-                        }
-
-                        w.EndArray();
-                        w.PropertyName("status"); w.Value("in-progress");
-                        w.EndObject();
-                    }), Encoding.UTF8);
-            }
-            catch
-            {
-                // Checkpoint failure never fails the release.
-            }
-        }
+        void SaveCheckpoint(string stage) =>
+            SaveReleaseCheckpoint(dryRun, resumed, msixDir, stateFile, version, stage);
 
         string bundleName = $"{ctx.AppId}_{versionQuad}_multi.msixbundle";
         string uploadName = $"{ctx.AppId}_{versionQuad}_multi.msixupload";
@@ -234,7 +163,7 @@ static partial class Program
             // --- Stage 0: Preflight ---
             if (stages.Contains(0))
             {
-                Stage("0. Preflight");
+                timer.Begin("0. Preflight");
                 string manifestSrc = Path.Combine(ctx.RepoRoot, "Packaging", "Msix", "Package.appxmanifest");
                 Gate("Manifest exists", File.Exists(manifestSrc), manifestSrc);
                 (string? idName, _) = MsixPackaging.ReadIdentity(File.ReadAllText(manifestSrc, Encoding.UTF8));
@@ -313,7 +242,7 @@ static partial class Program
             string unitReason = string.Empty;
             if (stages.Contains(1))
             {
-                Stage("1. Unit tests");
+                timer.Begin("1. Unit tests");
                 if ((resume && resumed.Contains("tests")) || skipTests)
                 {
                     unitStatus = "skipped";
@@ -338,7 +267,7 @@ static partial class Program
             string packageReason = string.Empty;
             if (stages.Contains(2))
             {
-                Stage("2. Packages (x64 + ARM64 + multi-arch bundle)");
+                timer.Begin("2. Packages (x64 + ARM64 + multi-arch bundle)");
                 bool haveBoth = File.Exists(multiBundle) && File.Exists(multiUpload);
                 if ((resume && resumed.Contains("packages")) || skipBuild)
                 {
@@ -469,7 +398,7 @@ static partial class Program
             // --- Stage 3: Screenshots ---
             if (stages.Contains(3))
             {
-                Stage("3. Screenshots");
+                timer.Begin("3. Screenshots");
                 if (string.IsNullOrWhiteSpace(shotsDir))
                 {
                     shotsDir = Path.Combine(ctx.RepoRoot, "Releases", "Shots", version);
@@ -493,7 +422,7 @@ static partial class Program
             string wackReason = string.Empty;
             if (stages.Contains(4))
             {
-                Stage("4. Windows App Certification Kit");
+                timer.Begin("4. Windows App Certification Kit");
                 if ((resume && resumed.Contains("wack")) || skipWack)
                 {
                     if (resume && resumed.Contains("wack") && !skipWack)
@@ -539,7 +468,7 @@ static partial class Program
             string? submissionStatus = null;
             if (stages.Contains(5))
             {
-                Stage($"5. Partner Center submission ({submitter})");
+                timer.Begin($"5. Partner Center submission ({submitter})");
                 if (skipSubmit)
                 {
                     submissionState = "skipped";
@@ -708,57 +637,12 @@ static partial class Program
             string manifestPath = Path.Combine(msixDir, $"release-manifest-{version}.json");
             if (stages.Contains(6))
             {
-                Stage("6. Release manifest");
-                string gitSha = "unknown";
-                string branch = string.Empty;
-                bool gitClean = false;
-                try
-                {
-                    IProcessRunner grunner = new ProcessRunner();
-                    ProcessResult head = grunner.RunAsync("git", ["rev-parse", "--short", "HEAD"], ctx.RepoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
-                    if (head.ExitCode == 0)
-                    {
-                        gitSha = head.StdOut.Trim();
-                    }
+                timer.Begin("6. Release manifest");
+                (string gitSha, string branch, bool gitClean) = ReadGitFacts(ctx.RepoRoot);
 
-                    ProcessResult br = grunner.RunAsync("git", ["branch", "--show-current"], ctx.RepoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
-                    if (br.ExitCode == 0)
-                    {
-                        branch = br.StdOut.Trim();
-                    }
+                timer.FinishCurrent();
 
-                    ProcessResult st = grunner.RunAsync("git", ["status", "--porcelain=v1"], ctx.RepoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
-                    gitClean = st.ExitCode == 0 && !st.StdOut.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                        .Any(l => !l.StartsWith("??", StringComparison.Ordinal));
-                }
-                catch
-                {
-                    // Best effort git facts.
-                }
-
-                if (stageSw is not null && stageCurrent != string.Empty)
-                {
-                    timings[stageCurrent] = Math.Round(stageSw.Elapsed.TotalSeconds, 1);
-                    stageSw = null;
-                    stageCurrent = string.Empty;
-                }
-
-                var artifactRows = new List<string>();
-                foreach (string artifactFile in new[] { multiBundle, multiUpload })
-                {
-                    if (File.Exists(artifactFile))
-                    {
-                        var info = new FileInfo(artifactFile);
-                        artifactRows.Add(StoreJson.CanonicalWriter.Write(w =>
-                        {
-                            w.BeginObject();
-                            w.PropertyName("name"); w.Value(info.Name);
-                            w.PropertyName("bytes"); w.Value(info.Length);
-                            w.PropertyName("sha256"); w.Value(StoreJson.Sha256File(artifactFile));
-                            w.EndObject();
-                        }));
-                    }
-                }
+                var artifactRows = ReleaseArtifactRows(multiBundle, multiUpload);
 
                 string manifestJson = StoreJson.CanonicalWriter.Write(w =>
                 {
@@ -811,7 +695,7 @@ static partial class Program
                     w.PropertyName("finishedUtc"); w.Value(DateTime.UtcNow.ToString("o"));
                     w.PropertyName("timingsSec");
                     w.BeginObject();
-                    foreach ((string k, double v) in timings)
+                    foreach ((string k, double v) in timer.Timings)
                     {
                         w.PropertyName(k); w.Raw(v.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     }
@@ -836,52 +720,15 @@ static partial class Program
                 {
                     File.WriteAllText(manifestPath, PrettyPrint(manifestJson), Encoding.UTF8);
                     Console.WriteLine($"Manifest: {manifestPath}");
-                    try
-                    {
-                        File.WriteAllText(stateFile, StoreJson.CanonicalWriter.Write(w =>
-                        {
-                            w.BeginObject();
-                            w.PropertyName("version"); w.Value(version);
-                            w.PropertyName("stagesDone");
-                            w.BeginArray();
-                            w.Value("packages");
-                            if (unitStatus == "passed")
-                            {
-                                w.Value("tests");
-                            }
-
-                            if (wackStatus == "passed")
-                            {
-                                w.Value("wack");
-                            }
-
-                            w.EndArray();
-                            w.PropertyName("status"); w.Value("complete");
-                            w.EndObject();
-                        }), Encoding.UTF8);
-                    }
-                    catch
-                    {
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(packageDir))
-                    {
-                        Directory.CreateDirectory(packageDir);
-                        foreach (string f in Directory.GetFiles(msixDir, $"{ctx.AppId}_{version}*"))
-                        {
-                            File.Copy(f, Path.Combine(packageDir, Path.GetFileName(f)), overwrite: true);
-                        }
-
-                        File.Copy(manifestPath, Path.Combine(packageDir, $"release-manifest-{version}.json"), overwrite: true);
-                        Console.WriteLine($"Copied submission set to {packageDir}");
-                    }
+                    WriteCompletedState(stateFile, version, unitStatus, wackStatus);
+                    CopySubmissionSet(packageDir, msixDir, ctx.AppId, version, manifestPath);
                 }
             }
 
             // --- Stage 7: Review index ---
             if (stages.Contains(7))
             {
-                Stage("7. Review index");
+                timer.Begin("7. Review index");
                 string reviewVersion = listingVersion;
                 string reviewManifest = Path.Combine(ctx.StoreDir, reviewVersion, "screenshot-manifest.json");
                 if (!File.Exists(reviewManifest) && !dryRun)
@@ -902,13 +749,10 @@ static partial class Program
 
             Console.WriteLine(string.Empty);
             DevCli.Commands.CliConsole.Success("Pipeline complete.", noAnsi);
-            if (stageSw is not null && stageCurrent != string.Empty)
-            {
-                timings[stageCurrent] = Math.Round(stageSw.Elapsed.TotalSeconds, 1);
-            }
+            timer.FinishCurrent();
 
         DevCli.Commands.CliConsole.Rule("Stage timings (s)", noAnsi);
-        foreach ((string k, double v) in timings)
+        foreach ((string k, double v) in timer.Timings)
         {
             DevCli.Commands.CliConsole.Info($"{k}: {v}", noAnsi);
         }
@@ -924,7 +768,7 @@ static partial class Program
                     submission = submissionState,
                     submissionId,
                     manifest = Path.Combine(msixDir, $"release-manifest-{version}.json"),
-                    timings,
+                    timer.Timings,
                 });
             }
 
@@ -941,33 +785,235 @@ static partial class Program
             return ExitCodes.Error;
         }
 
-        static string ReadCsprojProp(string csprojPath, string name)
+    }
+
+    /// <summary>Tracks per-stage durations for the release manifest and timings report.</summary>
+    private sealed class StageTimer(bool noAnsi)
+    {
+        private Stopwatch? _sw;
+        private string _current = string.Empty;
+
+        public Dictionary<string, double> Timings { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Begin(string name)
         {
-            try
+            FinishCurrent();
+            Console.WriteLine(string.Empty);
+            DevCli.Commands.CliConsole.Rule(name, noAnsi);
+            _current = name;
+            _sw = Stopwatch.StartNew();
+        }
+
+        public void FinishCurrent()
+        {
+            if (_sw is not null && _current.Length > 0)
             {
-                var doc = new System.Xml.XmlDocument();
-                doc.Load(csprojPath);
-                foreach (System.Xml.XmlNode n in doc.GetElementsByTagName(name))
+                Timings[_current] = Math.Round(_sw.Elapsed.TotalSeconds, 1);
+            }
+
+            _sw = null;
+            _current = string.Empty;
+        }
+    }
+
+    private static HashSet<string> LoadResumedStages(string stateFile, bool resume, bool dryRun)
+    {
+        var resumed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!resume || dryRun || !File.Exists(stateFile))
+        {
+            return resumed;
+        }
+
+        try
+        {
+            using var state = StoreJson.Load(stateFile, "Release state");
+            if (state.RootElement.TryGetProperty("stagesDone", out var done))
+            {
+                foreach (var s in done.EnumerateArray())
                 {
-                    if (!string.IsNullOrWhiteSpace(n.InnerText))
+                    if (s.ValueKind == JsonValueKind.String)
                     {
-                        return n.InnerText.Trim();
+                        resumed.Add(s.GetString() ?? string.Empty);
                     }
                 }
             }
-            catch
+        }
+        catch
+        {
+            // Unreadable state: run everything.
+        }
+
+        return resumed;
+    }
+
+    private static void SaveReleaseCheckpoint(
+        bool dryRun, HashSet<string> resumed, string msixDir, string stateFile, string version, string stage)
+    {
+        if (dryRun)
+        {
+            return;
+        }
+
+        try
+        {
+            var done = resumed.ToList();
+            if (!done.Contains(stage, StringComparer.OrdinalIgnoreCase))
             {
+                done.Add(stage);
             }
 
-            return string.Empty;
+            Directory.CreateDirectory(msixDir);
+            File.WriteAllText(stateFile,
+                StoreJson.CanonicalWriter.Write(w =>
+                {
+                    w.BeginObject();
+                    w.PropertyName("version"); w.Value(version);
+                    w.PropertyName("stagesDone");
+                    w.BeginArray();
+                    foreach (string s in done)
+                    {
+                        w.Value(s);
+                    }
+
+                    w.EndArray();
+                    w.PropertyName("status"); w.Value("in-progress");
+                    w.EndObject();
+                }), Encoding.UTF8);
+        }
+        catch
+        {
+            // Checkpoint failure never fails the release.
+        }
+    }
+
+    private static (string GitSha, string Branch, bool GitClean) ReadGitFacts(string repoRoot)
+    {
+        string gitSha = "unknown";
+        string branch = string.Empty;
+        bool gitClean = false;
+        try
+        {
+            IProcessRunner grunner = new ProcessRunner();
+            ProcessResult head = grunner.RunAsync("git", ["rev-parse", "--short", "HEAD"], repoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+            if (head.ExitCode == 0)
+            {
+                gitSha = head.StdOut.Trim();
+            }
+
+            ProcessResult br = grunner.RunAsync("git", ["branch", "--show-current"], repoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+            if (br.ExitCode == 0)
+            {
+                branch = br.StdOut.Trim();
+            }
+
+            ProcessResult st = grunner.RunAsync("git", ["status", "--porcelain=v1"], repoRoot, TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
+            gitClean = st.ExitCode == 0 && !st.StdOut.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Any(l => !l.StartsWith("??", StringComparison.Ordinal));
+        }
+        catch
+        {
+            // Best effort git facts.
         }
 
-        static string PrettyPrint(string compact)
+        return (gitSha, branch, gitClean);
+    }
+
+    private static List<string> ReleaseArtifactRows(params string[] artifactFiles)
+    {
+        var rows = new List<string>();
+        foreach (string artifactFile in artifactFiles)
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(compact);
-            return System.Text.Json.JsonSerializer.Serialize(doc.RootElement,
-                new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            if (File.Exists(artifactFile))
+            {
+                var info = new FileInfo(artifactFile);
+                rows.Add(StoreJson.CanonicalWriter.Write(w =>
+                {
+                    w.BeginObject();
+                    w.PropertyName("name"); w.Value(info.Name);
+                    w.PropertyName("bytes"); w.Value(info.Length);
+                    w.PropertyName("sha256"); w.Value(StoreJson.Sha256File(artifactFile));
+                    w.EndObject();
+                }));
+            }
         }
+
+        return rows;
+    }
+
+    private static void WriteCompletedState(string stateFile, string version, string unitStatus, string wackStatus)
+    {
+        try
+        {
+            File.WriteAllText(stateFile, StoreJson.CanonicalWriter.Write(w =>
+            {
+                w.BeginObject();
+                w.PropertyName("version"); w.Value(version);
+                w.PropertyName("stagesDone");
+                w.BeginArray();
+                w.Value("packages");
+                if (unitStatus == "passed")
+                {
+                    w.Value("tests");
+                }
+
+                if (wackStatus == "passed")
+                {
+                    w.Value("wack");
+                }
+
+                w.EndArray();
+                w.PropertyName("status"); w.Value("complete");
+                w.EndObject();
+            }), Encoding.UTF8);
+        }
+        catch
+        {
+        }
+    }
+
+    private static void CopySubmissionSet(string packageDir, string msixDir, string appId, string version, string manifestPath)
+    {
+        if (string.IsNullOrWhiteSpace(packageDir))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(packageDir);
+        foreach (string f in Directory.GetFiles(msixDir, $"{appId}_{version}*"))
+        {
+            File.Copy(f, Path.Combine(packageDir, Path.GetFileName(f)), overwrite: true);
+        }
+
+        File.Copy(manifestPath, Path.Combine(packageDir, $"release-manifest-{version}.json"), overwrite: true);
+        Console.WriteLine($"Copied submission set to {packageDir}");
+    }
+
+    static string ReadCsprojProp(string csprojPath, string name)
+    {
+        try
+        {
+            var doc = new System.Xml.XmlDocument();
+            doc.Load(csprojPath);
+            foreach (System.Xml.XmlNode n in doc.GetElementsByTagName(name))
+            {
+                if (!string.IsNullOrWhiteSpace(n.InnerText))
+                {
+                    return n.InnerText.Trim();
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return string.Empty;
+    }
+
+    static string PrettyPrint(string compact)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(compact);
+        return System.Text.Json.JsonSerializer.Serialize(doc.RootElement,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
     }
 
     private sealed record ReleaseGateCheck(string Name, string Status, string Detail);
