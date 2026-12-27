@@ -21,6 +21,7 @@ substitute for owner approval.
 |---|---|
 | `deco ui` | Open the full-screen TUI (Terminal.Gui v2) for the discovered project: dashboard, command palette, live output, and local history. |
 | `deco ui --project PATH` | Same, with an explicit repo folder or `.csproj`, without touching your saved recent list first. |
+| `deco mcp` | Run `deco` as a Model Context Protocol (MCP) stdio server for AI agents. |
 
 `deco ui` is a presentation layer over the same commands, never a second
 command engine: its command list is a live snapshot of this tree, and it runs
@@ -57,7 +58,7 @@ each action as a child `deco` process. Notes:
 | `deco doctor --workflow sandbox` | Check Windows Sandbox prerequisites. |
 | `deco doctor --workflow all` | Run the broad local prerequisite matrix. |
 | `deco completions --shell powershell\|bash\|zsh` | Print shell completion code. |
-| `deco update` | Check for and offer to install a newer stable release; `--check` is read-only. |
+| `deco update` | Check for and offer to install a newer stable release; `--check` is read-only; `--require-attestation` verifies GitHub Artifact Attestation via `gh attestation verify`. |
 
 ## Build, packaging, and project assets
 
@@ -79,7 +80,7 @@ each action as a child `deco` process. Notes:
 
 | Command | Purpose and effects |
 |---|---|
-| `deco store listings` | Validate or preview listing content. |
+| `deco store listings` | Validate or preview listing content (`--grammar-check` runs LanguageTool copy checks). |
 | `deco store shots` | Validate screenshot evidence or create/update its manifest. |
 | `deco store approve` | Record a human review/approval receipt. |
 | `deco store evidence` | Assemble a local release-evidence bundle. |
@@ -87,11 +88,15 @@ each action as a child `deco` process. Notes:
 | `deco store plan` | Build an offline submission contract and payload files. |
 | `deco store pricing` | Read or set per-market submission pricing; never guess tier IDs or base-price decisions. |
 | `deco store portal-auth` | Start an explicit Partner Center sign-in flow and persist a local browser profile. |
+| `deco store portal-setup` | Install or verify CloakBrowser and Playwright browser dependencies. |
 | `deco store portal` | Drive a checkpointed Partner Center workflow (`--engine`, `--submission-id`, `--locales`, `--skip-matching-locales`, `--stop-before-submit`, `--auto-confirm`); review every proposed action. |
 | `deco store portal-price` | Diagnose by default; `--apply` changes and verifies draft pricing, and `--submit` submits it. |
+| `deco store price` | Set Partner Center base currency and retail price directly (auto-discovers store/submission IDs; `--engine <auto|cloak|edge>`). |
+| `deco store upload-shots` | Upload ordered screenshots from language-named folders (`<folder>/<lang>/01-shot.png`) directly to Partner Center. |
+| `deco store fill-listing` | Fill Partner Center listing fields directly or from `ListingSource`. |
 | `deco store inspect` | Read-only summary of the remote Partner Center submission draft (`--format json`, `--dry-run`) and diff against local `ListingSource` / screenshots. |
 | `deco store submit` | Create/upload/commit a Store submission through the API. |
-| `deco store cert-watch` | Read submission certification status; long waits should be handled outside an agent session. |
+| `deco store cert-watch` | Read submission certification status (`--notify-topic` / `DECO_NOTIFY_TOPIC` sends terminal alerts); long waits should be handled outside an agent session. |
 | `deco release store` | Orchestrate release stages (`--check` for read-only pre-submit gate diagnostics; `--dry-run` to preview). |
 | `deco msstore configure` | Configure the Store Developer CLI from flags/environment; secrets are redacted. |
 | `deco msstore publish` | Publish using the Store Developer CLI; external Store state may change. |

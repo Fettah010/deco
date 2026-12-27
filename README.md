@@ -12,9 +12,9 @@ Microsoft remains responsible for certification and publication.
 
 | Supported distribution | Self-contained runtime | Source version | Latest published installer |
 |---|---|---|---|
-| Windows 11 x64 | .NET 11 included | `0.8.0` | [`v0.8.0`](https://github.com/Fettah010/deco/releases/tag/v0.8.0) |
+| Windows 11 x64 | .NET 11 included | `0.9.0` | [`v0.9.0`](https://github.com/Fettah010/deco/releases/tag/v0.9.0) |
 
-> **Release status:** v0.8.0 is published on GitHub Releases (`.NET 11` self-contained).
+> **Release status:** v0.9.0 is the current `.NET 11` self-contained release on GitHub Releases.
 > WinGet is not yet available from the default source (upstream PR #498759 remains under review).
 
 ## What you can do
@@ -27,7 +27,7 @@ Microsoft remains responsible for certification and publication.
 | Prepare Store content | `store listings`, `store pricing`, `store portal-price` | Validate listing content and work with pricing and Partner Center. |
 | Submit and monitor | `store inspect`, `store submit`, `store portal`, `store cert-watch`, `store evidence`, `release store` | Inspect remote Store drafts, run staged Store workflows, keep evidence, and monitor certification. |
 | Other developer tasks | `update`, `version`, `scaffold`, `github`, `msstore` | Check and apply direct-installer updates, manage versions, generate project assets, and use supporting integrations. |
-| Interactive shell | `ui` | Open a keyboard-first full-screen browser for every command, with live output and local history. |
+| Interactive shell & MCP | `ui`, `mcp` | Open a keyboard-first full-screen TUI for every command, or run `deco` as an MCP stdio server for AI agents. |
 
 Run `deco <command> --help` for the complete options and examples.
 
@@ -88,7 +88,7 @@ that task. `--full` is an explicit live portal-login check and requires
 
 Download the latest published setup from
 [GitHub Releases](https://github.com/Fettah010/deco/releases/latest).
-Currently that is [`deco-0.7.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/download/v0.7.0/deco-0.7.0-win-x64-setup.exe).
+Currently that is [`deco-0.9.0-win-x64-setup.exe`](https://github.com/Fettah010/deco/releases/download/v0.9.0/deco-0.9.0-win-x64-setup.exe).
 The per-user wizard lets you choose an install folder, add `deco` to your
 current-user PATH, and optionally enable PowerShell completions. No .NET
 runtime or elevation is required for basic CLI use.
@@ -98,15 +98,15 @@ from the same release before running it; this detects corruption but does not
 authenticate the publisher. For example, from the download folder:
 
 ```powershell
-$expected = (Get-Content .\deco-0.7.0-win-x64-setup.exe.sha256).Split(' ')[0]
-$actual = (Get-FileHash .\deco-0.7.0-win-x64-setup.exe -Algorithm SHA256).Hash
+$expected = (Get-Content .\deco-0.9.0-win-x64-setup.exe.sha256).Split(' ')[0]
+$actual = (Get-FileHash .\deco-0.9.0-win-x64-setup.exe -Algorithm SHA256).Hash
 if ($actual -ne $expected) { throw 'Installer SHA-256 mismatch.' }
 ```
 
-The v0.7.0 WinGet manifests passed local validation and Sandbox install/upgrade
-checks. A draft upstream submission is open as
+The initial v0.7.0 WinGet submission is open as
 [microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759);
-review and acceptance are pending. The pre-submission `winget list --id` check
+review and acceptance are pending (local manifests under `packaging/winget/`
+target `0.9.0`). The pre-submission `winget list --id` check
 returned no match, so ID-based correlation and uninstall remain unverified.
 Do not claim the package is available until
 `winget search DevEcosystem.Deco` succeeds against the default source.
@@ -148,7 +148,7 @@ free Inno Setup 6 compiler:
 The script builds the solution, runs its tests, and writes
 `artifacts\deco-<version>-win-x64-setup.exe`. The wizard offers an install
 folder, a current-user PATH option, and optional PowerShell completions. This
-locally built installer is unsigned; the published v0.7.0 installer is
+locally built installer is unsigned; the published v0.9.0 installer is
 available from the release link above.
 
 For packaging details, see [`packaging/README.md`](packaging/README.md). The
@@ -183,8 +183,8 @@ guide](docs/GETTING-STARTED.md) for the full first-repository journey.
 | Hyper-V capture | `deco vm credential`, `deco vm protect`, `deco vm provision`, `deco vm capture` |
 | Windows Sandbox | `deco sandbox provision`, `deco sandbox capture`, `deco sandbox diagnose`, `deco sandbox status`, `deco sandbox kill` |
 | Store assets | `deco store listings`, `deco store shots`, `deco store approve` |
-| Store operations | `deco store pricing`, `deco store portal`, `deco store portal-price`, `deco store submit`, `deco store cert-watch` |
-| Release and integrations | `deco release store`, `deco store evidence`, `deco msstore`, `deco github` |
+| Store operations | `deco store pricing`, `deco store price`, `deco store portal`, `deco store portal-setup`, `deco store portal-price`, `deco store fill-listing`, `deco store upload-shots`, `deco store submit`, `deco store cert-watch` |
+| Release and integrations | `deco release store`, `deco store evidence`, `deco msstore`, `deco github`, `deco mcp`, `deco ui` |
 
 ### WACK policies
 

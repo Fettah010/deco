@@ -3,15 +3,16 @@
 ## Distribution status
 
 The Windows 11 x64 installer is published in the
-[v0.7.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.7.0).
-The WinGet package is **validated locally but not upstream-published**; its
-manifests target v0.7.0 and match the release SHA-256. Sandbox validation,
-install, and upgrade passed. Draft upstream PR
+[v0.9.0 GitHub release](https://github.com/Fettah010/deco/releases/tag/v0.9.0).
+The WinGet package is **not yet upstream-published**; local manifests under
+`packaging/winget/` target `0.9.0` and match the release SHA-256. Initial
+upstream PR
 [microsoft/winget-pkgs#498759](https://github.com/microsoft/winget-pkgs/pull/498759)
+(submitted for v0.7.0, where Sandbox validation, install, and upgrade passed)
 is awaiting review. The pre-submission package-ID lookup returned no match,
 so ID correlation and ID-based uninstall remain unverified.
 NuGet publication remains deferred. Files under `packaging/winget/` are
-the submitted manifest set; public availability still depends on upstream
+the local manifest set; public availability still depends on upstream
 acceptance and discovery in the default source.
 
 The current PowerShell installer is for maintainers installing from a source
@@ -42,11 +43,11 @@ they are required for browser workflows. The uninstaller removes the installed
 files and the PATH/profile integrations managed by the installer; it does not
 remove project data outside the install folder.
 
-Local builds are unsigned. The published v0.7.0 installer is also unsigned;
-the release includes a SHA-256 sidecar, which detects corruption but does not
-authenticate the publisher. The v0.7.0 installer passed clean-machine
-install, first-use, and uninstall checks on Windows 11 Enterprise 24H2,
-build 26100.
+Local builds are unsigned. The published v0.9.0 installer is also unsigned;
+the release includes a SHA-256 sidecar (and GitHub Artifact Attestation),
+which verifies integrity/provenance but does not Authenticode-sign the
+binary. Clean-machine install, first-use, and uninstall checks were verified
+on Windows 11 Enterprise 24H2, build 26100 (baseline established at v0.7.0).
 
 An Inno Setup installation supports a CLI update flow:
 
@@ -117,7 +118,7 @@ alias or shim should target this build output rather than a packaged release.
   versioned Inno Setup installers from GitHub Releases. Users will install,
   update, and remove the package with WinGet after the community manifest is
   accepted.
-- **Direct download:** the v0.7.0 Inno Setup installer and SHA-256 sidecar are
+- **Direct download:** the v0.9.0 Inno Setup installer and SHA-256 sidecar are
   available from the GitHub release linked above.
 - **NuGet global tool:** optional channel for .NET developers after package
   contents, runtime requirements, and browser-driver behavior are validated.
