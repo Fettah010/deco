@@ -4,7 +4,7 @@
 > Cleaner · Easier · Upgradable · Scalable · Works with every app/project.
 > Version rule: **v0.1.0 = the full plan implemented** (all command domains shipped).
 > Until then, phase milestones ship as v0.0.x.
-> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer); **v0.6.1 RELEASED** (default update install flow); **v0.7.0 RELEASED** (distribution reliability and first-use proof; local WinGet install/upgrade are reported as passed; the updater result conflicts with the changelog and needs evidence reconciliation; upstream PR #498759 is open and requires review, while package-ID correlation remains pending; see [plan](V0.7.0-PLAN.md)); **v0.8.0 PROPOSED** (distribution-channel confidence; see [proposal](V0.8.0-PLAN.md); no implementation or release authorized); **v0.9.0 PREPARED** (interactive TUI `deco ui`, `deco mcp` server, ecosystem integrations, portal driver commands; version fields synchronized, installer built from this tree — GitHub publication pending).
+> Status: **v0.4.0 SHIPPED** (Sandbox diagnostics and direct installer updates); **v0.5.0 IN PROGRESS** (onboarding foundations implemented; second-app pilot deferred); **v0.6.0 RELEASED** (direct installer); **v0.6.1 RELEASED** (default update install flow); **v0.7.0 RELEASED** (distribution reliability and first-use proof; local WinGet install/upgrade are reported as passed; the updater result conflicts with the changelog and needs evidence reconciliation; upstream PR #498759 is open and requires review, while package-ID correlation remains pending; see [plan](V0.7.0-PLAN.md)); **v0.8.0 RELEASED** (GitHub Releases, `.NET 11` + Store pipeline hardening; see [plan](V0.8.0-PLAN.md)); **v0.9.0 RELEASED** (interactive TUI `deco ui`, `deco mcp` server, ecosystem integrations, portal driver commands; published on GitHub Releases from tag `v0.9.0`).
 > Phase history: v0.0.1 = Phase 0 · v0.0.2 = Phase 1 · v0.0.3 = Phase 2a · v0.0.4 = Phase 2b · v0.0.5 = Phase 3a · v0.0.6 = Phase 3b · v0.0.7 = Phase 3c · v0.0.8 = Phase 3d · v0.0.9 = Phase 4 · v0.1.0 = full plan · v0.1.1 = VM lab hardening · v0.1.2 = cert-watch · v0.1.3 = cert-watch instant + memory · v0.1.4 = cert-watch list/select/all · v0.1.5 = visual voice + help polish · v0.1.6 = colorized help + full-palette outputs · v0.1.7 = cleanup (archive/split/dedupe) · v0.1.8 = pricing/description/dup-shot guardrails + agent store rules · v0.1.9 = markup crash fix · v0.1.10 = per-market store pricing command · v0.1.11 = portal base-price driver · v0.2.0 = outsider-ready foundations · v0.3.0 = sandbox capture MVP · v0.4.0 = sandbox resilience/diagnostics + WACK reporting (in progress).
 > Imaging note: **SkiaSharp (MIT)** — ImageSharp 4.x needs a commercial build license; 3.x fails NuGet audit.
 
@@ -411,6 +411,15 @@ MSIX SDK sensitivity (incl. the `.pri` explicit-publish rule) → toolchain prob
   integrations (supply-chain audit, attestation, LanguageTool, ntfy), and
   the portal driver commands (`portal-setup`, `price`, `upload-shots`,
   `fill-listing`).
+* Fixed parallel test race in `DevCli.Tui.Tests` (`[Collection("TuiPaths")]`
+  serializing `TuiShellSmokeTests` and `TuiHistoryStoreTests`), verified with
+  10/10 consecutive TUI test runs and 571/571 full-suite pass.
+* `Windows release candidate` run `52124349533` (tag `v0.9.0`, commit
+  `c5c63d4`) succeeded: `deco-0.9.0-win-x64-setup.exe` (94,372,160 bytes,
+  SHA-256 `59403be47ed737a171e2fa0ee8bef06aba11e5d13dca01b9f0c5e96c8524324d`).
+* `Publish Windows release` run `52124942577` succeeded: published `v0.9.0` to
+  GitHub Releases (`https://github.com/Fettah010/deco/releases/tag/v0.9.0`)
+  and synced `packaging/winget/DevEcosystem.Deco.installer.yaml`.
 
 ### v0.5.0 — onboarding foundations (pilot deferred)
 
