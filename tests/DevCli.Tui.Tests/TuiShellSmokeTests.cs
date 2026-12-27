@@ -12,6 +12,7 @@ namespace DevCli.Tui.Tests;
 /// captures again. It cannot judge taste, but it proves the shell draws, reacts to
 /// small terminals, and tears down without throwing.
 /// </summary>
+[Collection("TuiPaths")]
 public sealed class TuiShellSmokeTests : IDisposable
 {
     private readonly string _home = Path.Combine(Path.GetTempPath(), "deco-tui-tests", Guid.NewGuid().ToString("n"));
@@ -19,6 +20,7 @@ public sealed class TuiShellSmokeTests : IDisposable
     [Fact]
     public void Shell_renders_dashboard_resizes_to_compact_and_stops_cleanly()
     {
+        string? previous = TuiPaths.HomeOverride;
         TuiPaths.HomeOverride = _home;
         try
         {
@@ -101,7 +103,7 @@ public sealed class TuiShellSmokeTests : IDisposable
         }
         finally
         {
-            TuiPaths.HomeOverride = null;
+            TuiPaths.HomeOverride = previous;
         }
     }
 

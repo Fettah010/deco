@@ -2,6 +2,7 @@ using DevCli.Tui.History;
 
 namespace DevCli.Tui.Tests;
 
+[Collection("TuiPaths")]
 public sealed class TuiHistoryStoreTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "deco-tui-tests", Guid.NewGuid().ToString("n"));
