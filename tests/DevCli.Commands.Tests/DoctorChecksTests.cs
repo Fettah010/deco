@@ -244,6 +244,31 @@ public sealed class DoctorChecksTests : IDisposable
     }
 
     [Fact]
+    public void PortalProfile_PassesWhenApiAuthCachePresent()
+    {
+        string appId = "deco-test-" + Guid.NewGuid().ToString("N");
+        string cachePath = Core.CliPaths.DefaultPartnerAuthCachePath(appId);
+        Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
+        File.WriteAllBytes(cachePath, [1, 2, 3]);
+        try
+        {
+            var check = DoctorChecks.PortalProfile(Ctx(appId: appId));
+            Assert.Equal("pass", check.Status);
+            Assert.Contains("DPAPI API", check.Detail);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(Path.GetDirectoryName(cachePath)!, recursive: true);
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    [Fact]
     public async Task RunAll_HasTenChecksElevenWhenFull()
     {
         var runner = new FakeProc((exe, args) => Ok(string.Empty));

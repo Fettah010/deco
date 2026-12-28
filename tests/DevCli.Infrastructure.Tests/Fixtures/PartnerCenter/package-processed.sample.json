@@ -1,0 +1,13 @@
+{
+  "$type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.UncommittedPackage, Microsoft.UniversalStore.Developer.PackageContracts",
+  "UploadInfo": null,
+  "Id": "22222222-2222-2222-2222-222222222222",
+  "FileName": "SampleApp_1.1.1.0_multi.msixupload",
+  "FileSize": 10,
+  "PackageSetId": "PS-1152921505700000002",
+  "ProcessingState": "Processed",
+  "ValidationItems": null,
+  "CreatedDate": "2026-12-28T01:07:57.962336Z",
+  "ETag": "\"etag-3\"",
+  "_type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.UncommittedPackage"
+}

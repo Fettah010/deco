@@ -1,0 +1,6 @@
+{
+  "msGraphToken": "redacted.jwt.token",
+  "partnerCenterAppToken": "redacted.jwt.token",
+  "partnerApiToken": "redacted.jwt.token",
+  "armToken": "redacted.jwt.token"
+}

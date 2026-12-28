@@ -1,0 +1,465 @@
+[
+  {
+    "$type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.SoftwarePackageSet, Microsoft.UniversalStore.Developer.PackageContracts",
+    "PackageSetInfo": {
+      "ProductLines": "Universal",
+      "Wp81HighestAppVersionUsed": null,
+      "Wp81HighestAppxBundleVersionUsed": null,
+      "Wp81HighestPackageTypeUsed": "Unknown",
+      "Ws81HighestPackageTypeUsed": "Unknown",
+      "UapHighestPackageTypeUsed": "Unknown",
+      "HasDcaPayload": false,
+      "ApplicableDeviceFamilies": [
+        "Desktop"
+      ],
+      "PackageInfoMap": {
+        "pcs-uwp-1152921505700000002-2000000000102852000": {
+          "PackageRank": 30005,
+          "RedundancyInfo": {
+            "": "NotRedundant"
+          }
+        }
+      }
+    },
+    "SupportedTargetPlatforms": {
+      "Desktop": "Enabled",
+      "Mobile": "Disabled",
+      "Xbox": "Disabled",
+      "Team": "Disabled",
+      "Holographic": "Disabled",
+      "Andromeda": "Enabled",
+      "Core": "Disabled"
+    },
+    "SupportedTargetPlatformDefault": true,
+    "AvailabilityDate": null,
+    "MandatoryUpdateInformation": {
+      "IsMandatoryUpdateByDeveloper": false,
+      "MandatoryUpdateEffectiveDatetime": null,
+      "MandatoryUpdateVersion": null
+    },
+    "MarketGroupAssignments": null,
+    "WindowsHardwareRequirements": null,
+    "ManageByReleaseFriendlyName": null,
+    "ManageByReleaseUrl": null,
+    "Id": "PS-1152921505700000002",
+    "SourceId": "PS-1152921505700000001",
+    "Packages": [
+      {
+        "$type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Universal.Package, Microsoft.UniversalStore.Developer.PackageContracts",
+        "ExperienceIds": null,
+        "FileTypes": null,
+        "Protocols": null,
+        "OptionalBundles": [],
+        "IsHeadless": false,
+        "TargetPlatforms": [
+          {
+            "PlatformName": "Windows.Desktop",
+            "MinVersion": "10.0.17763.0",
+            "MaxVersionTested": "10.0.26100.0"
+          }
+        ],
+        "RuntimeTargetPlatforms": [
+          {
+            "PlatformName": "Windows.Desktop",
+            "MinVersion": "10.0.17763.0",
+            "MaxVersionTested": "10.0.26100.0"
+          }
+        ],
+        "PackageIdentityName": "SampleStudio.SampleApp",
+        "Resources": "en-us\nes-es\nfr-fr",
+        "FallbackLanguageId": 4,
+        "PackageFullName": "SampleStudio.SampleApp_2026.1221.1918.0_neutral_~_5ma8kt64bg2aa",
+        "PackageCapabilities": [
+          "runFullTrust",
+          "internetClient",
+          "privateNetworkClientServer",
+          "Microsoft.storeFilter.core.notSupported_8wekyb3d8bbwe"
+        ],
+        "DependentPackages": [],
+        "DependentDriverFrameworkPackages": [],
+        "PublisherDisplayNames": [
+          {
+            "LanguageId": 4,
+            "Value": "SampleStudio"
+          },
+          {
+            "LanguageId": 15,
+            "Value": "SampleStudio"
+          },
+          {
+            "LanguageId": 19,
+            "Value": "SampleStudio"
+          }
+        ],
+        "DeviceCapabilities": [],
+        "DisallowedCapabilities": [],
+        "HardwareDependencies": [],
+        "DriverDependencies": [],
+        "HsaDriverDependencies": [],
+        "BundleContents": [
+          {
+            "$type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.PackageBundleContent, Microsoft.UniversalStore.Developer.PackageContracts",
+            "BundleContentId": "2000000000102852005",
+            "PackageId": null,
+            "ReferencePackageId": null,
+            "FileSize": 193207456,
+            "FileName": "SampleApp_1.1.0.0_x64.msix",
+            "Architecture": "X64",
+            "ResourceId": "",
+            "Version": "1.1.0.0",
+            "ContentType": "Application",
+            "Resources": "en-us\nes-es\nfr-fr",
+            "Hash": "2J1ZjYZKWhm8Yk45TeaLiM7yR6+D+zSLvgyesXvRbeY=",
+            "HasSymbols": false,
+            "SymbolIndexStatusId": 0,
+            "PackageFullName": "SampleStudio.SampleApp_1.1.0.0_x64__5ma8kt64bg2aa",
+            "PayloadRegistrationId": 2000000000102852006,
+            "PackageResources": [
+              {
+                "ResourceType": 1,
+                "Language": "en-us",
+                "Scale": null,
+                "DirectXFeature": null
+              },
+              {
+                "ResourceType": 1,
+                "Language": "es-es",
+                "Scale": null,
+                "DirectXFeature": null
+              },
+              {
+                "ResourceType": 1,
+                "Language": "fr-fr",
+                "Scale": null,
+                "DirectXFeature": null
+              }
+            ],
+            "IsExecutionAllowed": true,
+            "IsExternalPackage": false,
+            "HasDefaultResources": false,
+            "CopilotExtensions": null,
+            "_type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.PackageBundleContent",
+            "ETag": null
+          },
+          {
+            "$type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.PackageBundleContent, Microsoft.UniversalStore.Developer.PackageContracts",
+            "BundleContentId": "2000000000102852007",
+            "PackageId": null,
+            "ReferencePackageId": null,
+            "FileSize": 146084880,
+            "FileName": "SampleApp_1.1.0.0_arm64.msix",
+            "Architecture": "Arm64",
+            "ResourceId": "",
+            "Version": "1.1.0.0",
+            "ContentType": "Application",
+            "Resources": "en-us\nes-es\nfr-fr",
+            "Hash": "ucEOEZqmekOAmGPOOYtTfaKuPgUSvNr5Hx1tjN/hAXU=",
+            "HasSymbols": false,
+            "SymbolIndexStatusId": 0,
+            "PackageFullName": "SampleStudio.SampleApp_1.1.0.0_arm64__5ma8kt64bg2aa",
+            "PayloadRegistrationId": 2000000000102852008,
+            "PackageResources": [
+              {
+                "ResourceType": 1,
+                "Language": "en-us",
+                "Scale": null,
+                "DirectXFeature": null
+              },
+              {
+                "ResourceType": 1,
+                "Language": "es-es",
+                "Scale": null,
+                "DirectXFeature": null
+              },
+              {
+                "ResourceType": 1,
+                "Language": "fr-fr",
+                "Scale": null,
+                "DirectXFeature": null
+              }
+            ],
+            "IsExecutionAllowed": true,
+            "IsExternalPackage": false,
+            "HasDefaultResources": false,
+            "CopilotExtensions": null,
+            "_type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.PackageBundleContent",
+            "ETag": null
+          }
+        ],
+        "PackageResources": [
+          {
+            "ResourceType": 1,
+            "Language": "en-us",
+            "Scale": null,
+            "DirectXFeature": null
+          },
+          {
+            "ResourceType": 1,
+            "Language": "es-es",
+            "Scale": null,
+            "DirectXFeature": null
+          },
+          {
+            "ResourceType": 1,
+            "Language": "fr-fr",
+            "Scale": null,
+            "DirectXFeature": null
+          }
+        ],
+        "IsExecutionAllowed": false,
+        "IsExternalPackage": false,
+        "HasDefaultResources": false,
+        "ContentType": "Application",
+        "ResourceId": "~",
+        "HasCopilotExtensions": null,
+        "CopilotExtensions": null,
+        "PcsPackageId": 2000000000102852000,
+        "Uid": "33e9120d-532b-45cc-ab4f-036ca76e3983",
+        "DefaultLocaleName": null,
+        "PackageVersion": "2026.1221.1918.0",
+        "Architecture": "Neutral",
+        "DeclaredArchitectures": [
+          "X64",
+          "Arm64"
+        ],
+        "SupportedLanguages": [
+          4,
+          15,
+          19
+        ],
+        "RankVersion": "1.1.0.0",
+        "IsFramework": false,
+        "AppInsightsInstrumentationKey": null,
+        "PayloadRegistrationId": 2000000000102852009,
+        "DcaExperienceIds": [],
+        "HasAppInsights": false,
+        "PackageType": "MsixBundle",
+        "PackagePlatform": "Windows10",
+        "ProductLine": "Universal",
+        "PacTags": {
+          "RequiresNetNativeFramework": [
+            "False"
+          ],
+          "EntryPoints": [
+            "Windows.FullTrustApplication"
+          ],
+          "RestrictedCapabilities": [
+            "True"
+          ]
+        },
+        "PackageScanStatus": "Success",
+        "PackageScanJobId": "97664216-dd03-4af7-83d4-3836827c6620",
+        "VariantId": 2000000000098361795,
+        "ApplicableDeviceFamilies": [
+          "Desktop"
+        ],
+        "Assets": [
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "OriginalBinary",
+            "CreatedDate": "2026-12-21T19:38:16.0803393Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 336134330,
+            "BinarySizeInKb": 328256,
+            "InstalledSizeInKb": 0,
+            "InstalledSizeInBytes": 487481344,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": "https://redacted.blob.core.windows.net/container/blob?sv=redacted&sig=REDACTED",
+              "FileName": "SampleApp_1.1.0.0_multi.msixupload",
+              "LeaseId": null,
+              "SasExpiration": "2027-01-03T15:34:41.9660723Z"
+            },
+            "PackageHash": null,
+            "PackageHashAlgorithm": "Unknown",
+            "Architectures": [
+              "X64",
+              "Arm64"
+            ],
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": null,
+            "BasePackage": null
+          },
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "MasterBinary",
+            "CreatedDate": "2026-12-21T19:43:39.966095Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 339294328,
+            "BinarySizeInKb": 331342,
+            "InstalledSizeInKb": 0,
+            "InstalledSizeInBytes": 487481344,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": "https://redacted.blob.core.windows.net/container/blob?sv=redacted&sig=REDACTED",
+              "FileName": "SampleApp_1.1.0.0_multi.msixbundle",
+              "LeaseId": null,
+              "SasExpiration": "2026-12-27T23:49:41.9660723Z"
+            },
+            "PackageHash": "tyhv8ZXM9nWqX7pL5QGreVkkTIZuOPO7WQ6jDRsDQhg=",
+            "PackageHashAlgorithm": "Unknown",
+            "Architectures": [
+              "X64",
+              "Arm64"
+            ],
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": null,
+            "BasePackage": null
+          },
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "ApplicationDetailsList",
+            "CreatedDate": "2026-12-21T19:43:53.9466475Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 0,
+            "BinarySizeInKb": 0,
+            "InstalledSizeInKb": 0,
+            "InstalledSizeInBytes": 0,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": "https://redacted.blob.core.windows.net/container/blob?sv=redacted&sig=REDACTED",
+              "FileName": "applicationDetails.json",
+              "LeaseId": null,
+              "SasExpiration": "2026-12-27T23:49:41.9503218Z"
+            },
+            "PackageHash": null,
+            "PackageHashAlgorithm": "Unknown",
+            "Architectures": null,
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": null,
+            "BasePackage": null
+          },
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "PreProcessingLog",
+            "CreatedDate": "2026-12-21T20:46:12.8407691Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 5108,
+            "BinarySizeInKb": 0,
+            "InstalledSizeInKb": 0,
+            "InstalledSizeInBytes": 0,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": "https://redacted.blob.core.windows.net/container/blob?sv=redacted&sig=REDACTED",
+              "FileName": "PreProcessingLog_PackageProcessing.log",
+              "LeaseId": null,
+              "SasExpiration": "2026-12-27T23:49:41.9503218Z"
+            },
+            "PackageHash": null,
+            "PackageHashAlgorithm": "Unknown",
+            "Architectures": null,
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": null,
+            "BasePackage": null
+          },
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "UAPAugmentedBinary",
+            "CreatedDate": "2026-12-21T20:46:13.5282767Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 339294757,
+            "BinarySizeInKb": 0,
+            "InstalledSizeInKb": 889326,
+            "InstalledSizeInBytes": 0,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": "https://redacted.blob.core.windows.net/container/blob?sv=redacted&sig=REDACTED",
+              "FileName": "UAPAugmentedBinary_SampleApp_1.1.0.0_multi.msixbundle",
+              "LeaseId": null,
+              "SasExpiration": "2026-12-27T23:49:41.9815757Z"
+            },
+            "PackageHash": "mspEddwSEdcYS9imhf5QNFaVjyHmRf/atY1b0zrTT1I=",
+            "PackageHashAlgorithm": "SHA256",
+            "Architectures": [
+              "X64",
+              "Arm64"
+            ],
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": null,
+            "BasePackage": null
+          },
+          {
+            "PackageId": "pcs-uwp-1152921505700000002-2000000000102852000",
+            "AssetType": "UAPSignedBinary",
+            "CreatedDate": "2026-12-21T20:46:14.6220157Z",
+            "IsCommitted": true,
+            "SignatureData": null,
+            "BinarySizeInBytes": 339381642,
+            "BinarySizeInKb": 0,
+            "InstalledSizeInKb": 889326,
+            "InstalledSizeInBytes": 0,
+            "EstimatedDownloadSizeInKb": 0,
+            "FileInfo": {
+              "SasUrl": null,
+              "FileName": "UAPSignedBinary_SampleApp_1.1.0.0_multi.msixbundle",
+              "LeaseId": null,
+              "SasExpiration": null
+            },
+            "PackageHash": "gbPjg0IFI1n5ClkvMStepGgbPZCFCZdcCYwSJGRM0mo=",
+            "PackageHashAlgorithm": "SHA256",
+            "Architectures": [
+              "X64",
+              "Arm64"
+            ],
+            "IsDotNetNative": false,
+            "EncryptionKeyInfo": null,
+            "EraProperties": null,
+            "PublishInfo": {
+              "PackageVersion": "2026.1221.1918.0",
+              "PackageRank": 30005,
+              "PackageFullName": "SampleStudio.SampleApp_2026.1221.1918.0_neutral_~_5ma8kt64bg2aa",
+              "PackageUid": "56d87aa5-51a4-b06b-ff24-8d0c615862a4",
+              "TargetPlatforms": [
+                {
+                  "PlatformName": "Windows.Desktop",
+                  "MinVersion": "10.0.17763.0",
+                  "MaxVersionTested": "10.0.26100.0"
+                }
+              ],
+              "ExternalPackageFullNames": null
+            },
+            "BasePackage": null
+          }
+        ],
+        "Id": "pcs-uwp-1152921505700000002-2000000000102852000",
+        "FileName": "SampleApp_1.1.0.0_multi.msixupload",
+        "FileSize": 336134330,
+        "PackageSetId": "PS-1152921505700000002",
+        "ProcessingState": "Processed",
+        "ValidationItems": null,
+        "CreatedDate": "0001-01-01T00:00:00Z",
+        "ETag": "W/\"datetime'2026-12-27T15%3A48%3A01.8978382Z'\"",
+        "_type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Universal.Package"
+      }
+    ],
+    "CreatedDate": "2026-12-27T15:48:02.408162Z",
+    "ModifiedDate": "2026-12-27T15:48:02.408162Z",
+    "CanBeEdited": true,
+    "Validations": [],
+    "RemovalState": {
+      "pcs-uwp-1152921505700000002-2000000000102852000": {
+        "": {
+          "IsRemoved": false,
+          "IsAutoRemoved": false
+        }
+      }
+    },
+    "ETag": "\"5f06f875-0000-0800-0000-6b3133320000\"",
+    "_type": "Microsoft.UniversalStore.Developer.PackageContracts.V2.Global.SoftwarePackageSet"
+  }
+]

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DevCli.Core;
 
 namespace DevCli.Commands;
 
@@ -131,60 +132,22 @@ public static class StoreInspect
                     }
                 }
 
-                string notesFirstLine = notes.Replace("\r", string.Empty).Split('\n')[0].Trim();
-                string notesPrefix = notesFirstLine.Length > 80
-                    ? notesFirstLine[..80] + "..."
-                    : notesFirstLine;
-
-                locales[prop.Name] = new LocaleSummary(
+                locales[prop.Name] = BuildLocaleSummary(
                     prop.Name,
-                    desc.Length,
-                    shrt.Length,
+                    desc,
+                    shrt,
+                    notes,
                     featuresCount,
-                    notesPrefix,
                     devStudio,
-                    images);
-
-                if (localListings is not null && localListings.TryGetValue(prop.Name, out var local))
-                {
-                    if (!string.Equals(desc.Trim(), local.Description.Trim(), StringComparison.Ordinal))
-                    {
-                        diffs.Add($"{prop.Name}: description differs (remote {desc.Length} chars vs local {local.Description.Length} chars)");
-                    }
-
-                    if (!string.Equals(notes.Trim(), local.Notes.Trim(), StringComparison.Ordinal))
-                    {
-                        diffs.Add($"{prop.Name}: releaseNotes differs");
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(expectedDevStudio)
-                        && !string.Equals(devStudio.Trim(), expectedDevStudio.Trim(), StringComparison.Ordinal))
-                    {
-                        diffs.Add($"{prop.Name}: devStudio '{devStudio}' != '{expectedDevStudio.Trim()}'");
-                    }
-                }
-
-                if (localShots is not null && localShots.TryGetValue(prop.Name, out var expectedShots) && expectedShots.Count > 0)
-                {
-                    var expectedNames = expectedShots.Select(Path.GetFileName).ToList();
-                    if (!images.SequenceEqual(expectedNames, StringComparer.OrdinalIgnoreCase))
-                    {
-                        diffs.Add($"{prop.Name}: images differ (remote {images.Count} vs local {expectedNames.Count})");
-                    }
-                }
+                    images,
+                    localListings,
+                    localShots,
+                    expectedDevStudio,
+                    diffs);
             }
         }
 
-        if (localListings is not null)
-        {
-            foreach (string tag in localListings.Keys)
-            {
-                if (!locales.ContainsKey(tag))
-                {
-                    diffs.Add($"{tag}: missing from remote submission listings");
-                }
-            }
-        }
+        AddMissingLocaleDiffs(locales, localListings, diffs);
 
         return new DraftSummary(
             pendingId,
@@ -194,6 +157,145 @@ public static class StoreInspect
             packages,
             locales,
             diffs);
+    }
+
+    /// <summary>
+    /// Builds the same <see cref="DraftSummary"/> from headless Partner Center portal
+    /// API reads (submission overview, listings, screenshots, package status).
+    /// </summary>
+    public static DraftSummary FromPartnerApi(
+        PartnerSubmissionOverview overview,
+        IReadOnlyDictionary<string, PartnerLocaleListingPatch> listings,
+        IReadOnlyDictionary<string, IReadOnlyList<PartnerRemoteAsset>> screenshotsByLocale,
+        IReadOnlyList<PartnerPackageStatus> packages,
+        IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings = null,
+        IReadOnlyDictionary<string, List<string>>? localShots = null,
+        string? expectedDevStudio = null)
+    {
+        ArgumentNullException.ThrowIfNull(overview);
+        ArgumentNullException.ThrowIfNull(listings);
+        ArgumentNullException.ThrowIfNull(screenshotsByLocale);
+        ArgumentNullException.ThrowIfNull(packages);
+
+        var locales = new Dictionary<string, LocaleSummary>(StringComparer.OrdinalIgnoreCase);
+        var diffs = new List<string>();
+
+        foreach (KeyValuePair<string, PartnerLocaleListingPatch> kv in listings
+            .OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            PartnerLocaleListingPatch patch = kv.Value;
+            var images = screenshotsByLocale.TryGetValue(kv.Key, out IReadOnlyList<PartnerRemoteAsset>? shots)
+                ? shots
+                    .OrderBy(a => a.OrderIndex)
+                    .Select(a => Path.GetFileName(a.FileName))
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .ToList()
+                : [];
+            locales[kv.Key] = BuildLocaleSummary(
+                kv.Key,
+                patch.Description,
+                patch.ShortDescription,
+                patch.ReleaseNotes,
+                patch.Features.Count,
+                patch.DevStudio,
+                images,
+                localListings,
+                localShots,
+                expectedDevStudio,
+                diffs);
+        }
+
+        AddMissingLocaleDiffs(locales, localListings, diffs);
+
+        var packageInfos = packages
+            .Select(p => new PackageInfo(p.FileName, string.Empty, string.Empty, p.State))
+            .ToList();
+
+        return new DraftSummary(
+            NullIfBlank(overview.SubmissionId),
+            overview.State,
+            overview.PublishMode?.ToString() ?? string.Empty,
+            null,
+            packageInfos,
+            locales,
+            diffs);
+    }
+
+    private static LocaleSummary BuildLocaleSummary(
+        string tag,
+        string description,
+        string shortDescription,
+        string releaseNotes,
+        int featuresCount,
+        string devStudio,
+        List<string> images,
+        IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings,
+        IReadOnlyDictionary<string, List<string>>? localShots,
+        string? expectedDevStudio,
+        List<string> diffs)
+    {
+        string notesFirstLine = releaseNotes.Replace("\r", string.Empty).Split('\n')[0].Trim();
+        string notesPrefix = notesFirstLine.Length > 80
+            ? notesFirstLine[..80] + "..."
+            : notesFirstLine;
+
+        var summary = new LocaleSummary(
+            tag,
+            description.Length,
+            shortDescription.Length,
+            featuresCount,
+            notesPrefix,
+            devStudio,
+            images);
+
+        if (localListings is not null && localListings.TryGetValue(tag, out PortalContent.LocaleContent? local))
+        {
+            if (!string.Equals(description.Trim(), local.Description.Trim(), StringComparison.Ordinal))
+            {
+                diffs.Add($"{tag}: description differs (remote {description.Length} chars vs local {local.Description.Length} chars)");
+            }
+
+            if (!string.Equals(releaseNotes.Trim(), local.Notes.Trim(), StringComparison.Ordinal))
+            {
+                diffs.Add($"{tag}: releaseNotes differs");
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedDevStudio)
+                && !string.Equals(devStudio.Trim(), expectedDevStudio.Trim(), StringComparison.Ordinal))
+            {
+                diffs.Add($"{tag}: devStudio '{devStudio}' != '{expectedDevStudio.Trim()}'");
+            }
+        }
+
+        if (localShots is not null && localShots.TryGetValue(tag, out List<string>? expectedShots) && expectedShots.Count > 0)
+        {
+            var expectedNames = expectedShots.Select(Path.GetFileName).ToList();
+            if (!images.SequenceEqual(expectedNames, StringComparer.OrdinalIgnoreCase))
+            {
+                diffs.Add($"{tag}: images differ (remote {images.Count} vs local {expectedNames.Count})");
+            }
+        }
+
+        return summary;
+    }
+
+    private static void AddMissingLocaleDiffs(
+        Dictionary<string, LocaleSummary> locales,
+        IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings,
+        List<string> diffs)
+    {
+        if (localListings is null)
+        {
+            return;
+        }
+
+        foreach (string tag in localListings.Keys)
+        {
+            if (!locales.ContainsKey(tag))
+            {
+                diffs.Add($"{tag}: missing from remote submission listings");
+            }
+        }
     }
 
     private static bool TryProp(JsonElement obj, out JsonElement value, params string[] names)

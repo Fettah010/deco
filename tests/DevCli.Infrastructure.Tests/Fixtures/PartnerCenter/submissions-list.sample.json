@@ -1,0 +1,75 @@
+{
+  "submissions": [
+    {
+      "id": "1152921505700000001",
+      "actions": [
+        {
+          "type": "update",
+          "stringKey": "Submission_Action_Update"
+        }
+      ],
+      "availabilityId": "2300000000000000001",
+      "baseId": "1152921505700000000",
+      "certificationReports": [],
+      "createdAt": "2026-12-21T19:35:21+00:00",
+      "failureExitCodes": {},
+      "faults": [],
+      "features": [],
+      "flightAudiences": null,
+      "friendlyName": "Submission 15",
+      "hasPublishingDetails": false,
+      "archived": false,
+      "failed": false,
+      "failedCertification": false,
+      "flight": false,
+      "inTheStore": true,
+      "pendingCancel": false,
+      "packageSetId": "PS-1152921505700000001",
+      "published": true,
+      "restricted": false,
+      "submitted": false,
+      "lastModifiedAt": "2026-12-21T21:25:09+00:00",
+      "productId": "00010000000000000001",
+      "pendingUpdate": null,
+      "releaseNumber": 15,
+      "sandboxId": "RETAIL",
+      "statusStringKey": "Submission_Status_In_Store",
+      "trainId": null,
+      "submissionType": "Published",
+      "workflowComposerEnabled": false,
+      "submissionProperties": {
+        "releaseStartDatetime": "1601-01-01T00:00:00Z",
+        "releaseStartDateOffset": 0,
+        "isManualPublish": true,
+        "partialReviews": [],
+        "isAutoPromotionEnabled": false,
+        "isParallelPublishingEnabled": false,
+        "certificationNotes": "",
+        "restrictedCapabilityNotes": {},
+        "pageState": "NotStarted",
+        "isEditable": false,
+        "changeResourceName": "",
+        "changeResourceSchema": null,
+        "validationResourceName": "",
+        "validationResourceSchema": null,
+        "productId": "00010000000000000001",
+        "submissionId": "1152921505700000001"
+      },
+      "workflowDetails": null,
+      "workflowStatus": "InTheStore",
+      "areResourcesLinked": true,
+      "isEditable": true,
+      "workflowDisplayData": [],
+      "uri": null,
+      "readonly": false
+    }
+  ],
+  "errors": {
+    "rollouts": false,
+    "flights": false
+  },
+  "correlationId": "b3bc98d7-6023-42cb-bd66-5ef7db92796d",
+  "defaultWorkflowDisplayData": [],
+  "uri": null,
+  "readonly": false
+}

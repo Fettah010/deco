@@ -8,6 +8,7 @@ using System.Text.Json;
 using DevCli.Commands;
 using DevCli.Core;
 using DevCli.Infrastructure;
+using DevCli.Infrastructure.PartnerPortal;
 using Spectre.Console;
 
 static partial class Program
@@ -146,7 +147,8 @@ static partial class Program
     }
 
     private static int RunStoreInspect(string? project, string verbosity, string format, bool noAnsi,
-        string storeId, string version, string listingSource, string shotsDir, bool dryRun)
+        string storeId, string version, string listingSource, string shotsDir,
+        string engine, string submissionId, bool dryRun)
     {
         if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
@@ -174,6 +176,13 @@ static partial class Program
             return ExitCodes.UsageOrAuthNeeded;
         }
 
+        string normalizedEngine = string.IsNullOrWhiteSpace(engine) ? "auto" : engine.Trim().ToLowerInvariant();
+        if (normalizedEngine is not ("auto" or "api" or "msstore"))
+        {
+            Console.Error.WriteLine($"Error: --engine must be auto, api, or msstore, got '{engine}'.");
+            return ExitCodes.UsageOrAuthNeeded;
+        }
+
         if (string.IsNullOrWhiteSpace(version))
         {
             version = ctx.InformationalVersion ?? string.Empty;
@@ -183,6 +192,9 @@ static partial class Program
         {
             listingSource = ctx.ListingSourceDir;
         }
+
+        bool useApi = normalizedEngine == "api"
+            || (normalizedEngine == "auto" && HasPortalApiAuth(ctx.AppId));
 
         if (dryRun)
         {
@@ -196,12 +208,25 @@ static partial class Program
                     dryRun = true,
                     storeId = appId,
                     listingVersion = version,
-                    commands = new[]
-                    {
-                        $"msstore apps get {appId} --output-stream stderr",
-                        $"msstore submission get {appId} --output-stream stderr",
-                    },
+                    engine = useApi ? "api" : "msstore",
+                    commands = useApi
+                        ? new[]
+                        {
+                            "GET /en-us/dashboard/product/api/{storeId}/submissions?loadwitherrors=true",
+                            "GET /en-us/dashboard/product/api/products/{numericProductId}/submissions/{submissionId}/managelanguages?productType=Application",
+                            "GET /en-us/dashboard/product/api/nonjaguarlistings/products/{storeId}/submissions/{submissionId}/listings?languageId={languageId}",
+                            "GET /dashboard/product/packages/api/v2.0/packagesets?productId={storeId}&submissionId={submissionId}&select=Validations",
+                        }
+                        : new[]
+                        {
+                            $"msstore apps get {appId} --output-stream stderr",
+                            $"msstore submission get {appId} --output-stream stderr",
+                        },
                 });
+            }
+            else if (useApi)
+            {
+                Console.WriteLine($"[dry-run] Would read Partner Center portal API headlessly (no browser): submission, listings, screenshots, packages for {appId}.");
             }
             else
             {
@@ -214,32 +239,6 @@ static partial class Program
 
         try
         {
-            IProcessRunner runner = new ProcessRunner();
-            string msstore = MsstoreConfig.RequireCli(runner, "store inspect requires msstore");
-
-            ProcessResult subRes = runner.RunAsync(msstore, ["submission", "get", appId, "--output-stream", "stderr"],
-                timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
-            if (subRes.ExitCode != 0)
-            {
-                throw new DecoException($"msstore submission get failed (exit {subRes.ExitCode}).", "store-inspect-failed");
-            }
-
-            string subJson = StoreInspect.ExtractFirstJsonObject(subRes.StdOut + "\n" + subRes.StdErr);
-
-            string? appsJson = null;
-            ProcessResult appsRes = runner.RunAsync(msstore, ["apps", "get", appId, "--output-stream", "stderr"],
-                timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
-            if (appsRes.ExitCode == 0)
-            {
-                try
-                {
-                    appsJson = StoreInspect.ExtractFirstJsonObject(appsRes.StdOut + "\n" + appsRes.StdErr);
-                }
-                catch
-                {
-                }
-            }
-
             IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings = null;
             IReadOnlyDictionary<string, List<string>>? localShots = null;
             if (!string.IsNullOrWhiteSpace(version) && Directory.Exists(listingSource))
@@ -271,7 +270,26 @@ static partial class Program
                 }
             }
 
-            StoreInspect.DraftSummary summary = StoreInspect.Parse(subJson, appsJson, localListings, localShots, ctx.DevStudio);
+            StoreInspect.DraftSummary summary;
+            bool usedApi = useApi;
+            if (useApi)
+            {
+                try
+                {
+                    summary = InspectViaPortalApi(ctx.AppId, appId, submissionId, localListings, localShots, ctx.DevStudio);
+                }
+                catch (DecoException ex) when (normalizedEngine == "auto" && ex.Reason == "partner-auth-expired")
+                {
+                    Console.Error.WriteLine($"Warning: Portal API auth unavailable ({ex.Message}); falling back to msstore.");
+                    summary = InspectViaMsstore(appId, localListings, localShots, ctx.DevStudio);
+                    usedApi = false;
+                }
+            }
+            else
+            {
+                summary = InspectViaMsstore(appId, localListings, localShots, ctx.DevStudio);
+            }
+
             if (format == "json")
             {
                 EmitJson(new
@@ -281,6 +299,7 @@ static partial class Program
                     command = "store inspect",
                     dryRun = false,
                     storeId = appId,
+                    transport = usedApi ? "api" : "msstore",
                     pendingSubmissionId = summary.PendingSubmissionId,
                     status = summary.Status,
                     targetPublishMode = summary.TargetPublishMode,
@@ -335,5 +354,76 @@ static partial class Program
             Console.Error.WriteLine($"Error: {ex.Message}");
             return ExitCodes.Error;
         }
+    }
+
+    private static bool HasPortalApiAuth(string appId)
+    {
+        string profileDir = PortalSession.DefaultProfileDir(appId);
+        if (Directory.Exists(profileDir) && Directory.GetFileSystemEntries(profileDir).Length > 0)
+        {
+            return true;
+        }
+
+        PartnerAuthState state = DpapiPartnerAuthCache.ForApp(appId).GetStatusAsync().GetAwaiter().GetResult();
+        return state.IsUsable(DateTimeOffset.UtcNow);
+    }
+
+    private static StoreInspect.DraftSummary InspectViaPortalApi(
+        string authAppId,
+        string storeId,
+        string submissionId,
+        IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings,
+        IReadOnlyDictionary<string, List<string>>? localShots,
+        string? devStudio)
+    {
+        PartnerPortalClient client = PartnerPortalClientFactory.CreateForApp(authAppId);
+        PartnerSubmissionOverview overview = client.GetSubmissionOverviewAsync(
+            storeId, string.IsNullOrWhiteSpace(submissionId) ? null : submissionId.Trim()).GetAwaiter().GetResult();
+        IReadOnlyDictionary<string, PartnerLocaleListingPatch> listings =
+            client.GetListingsAsync(storeId, overview.SubmissionId).GetAwaiter().GetResult();
+        var shotsByLocale = new Dictionary<string, IReadOnlyList<PartnerRemoteAsset>>(StringComparer.OrdinalIgnoreCase);
+        foreach (string locale in listings.Keys)
+        {
+            shotsByLocale[locale] = client.GetScreenshotsAsync(storeId, overview.SubmissionId, locale).GetAwaiter().GetResult();
+        }
+
+        IReadOnlyList<PartnerPackageStatus> packages =
+            client.GetPackageStatusAsync(storeId, overview.SubmissionId).GetAwaiter().GetResult();
+        return StoreInspect.FromPartnerApi(overview, listings, shotsByLocale, packages, localListings, localShots, devStudio);
+    }
+
+    private static StoreInspect.DraftSummary InspectViaMsstore(
+        string appId,
+        IReadOnlyDictionary<string, PortalContent.LocaleContent>? localListings,
+        IReadOnlyDictionary<string, List<string>>? localShots,
+        string? devStudio)
+    {
+        IProcessRunner runner = new ProcessRunner();
+        string msstore = MsstoreConfig.RequireCli(runner, "store inspect requires msstore");
+
+        ProcessResult subRes = runner.RunAsync(msstore, ["submission", "get", appId, "--output-stream", "stderr"],
+            timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
+        if (subRes.ExitCode != 0)
+        {
+            throw new DecoException($"msstore submission get failed (exit {subRes.ExitCode}).", "store-inspect-failed");
+        }
+
+        string subJson = StoreInspect.ExtractFirstJsonObject(subRes.StdOut + "\n" + subRes.StdErr);
+
+        string? appsJson = null;
+        ProcessResult appsRes = runner.RunAsync(msstore, ["apps", "get", appId, "--output-stream", "stderr"],
+            timeout: TimeSpan.FromSeconds(120)).GetAwaiter().GetResult();
+        if (appsRes.ExitCode == 0)
+        {
+            try
+            {
+                appsJson = StoreInspect.ExtractFirstJsonObject(appsRes.StdOut + "\n" + appsRes.StdErr);
+            }
+            catch
+            {
+            }
+        }
+
+        return StoreInspect.Parse(subJson, appsJson, localListings, localShots, devStudio);
     }
 }

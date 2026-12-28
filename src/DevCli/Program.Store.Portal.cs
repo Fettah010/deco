@@ -8,15 +8,17 @@ using System.Text.Json;
 using DevCli.Commands;
 using DevCli.Core;
 using DevCli.Infrastructure;
+using DevCli.Infrastructure.PartnerPortal;
 using Spectre.Console;
 
 static partial class Program
 {
     private static int RunPortalAuth(string? project, string verbosity, string format, bool noAnsi,
-        string profileDir, bool logout, bool dryRun, int loginTimeoutSec)
+        string profileDir, bool status, bool logout, bool dryRun, int loginTimeoutSec)
     {
         if (InvalidGlobalsExit(verbosity, format) is int exit) return exit;
 
+        format = format.Trim().ToLowerInvariant();
         if (loginTimeoutSec <= 0)
         {
             loginTimeoutSec = 600;
@@ -38,17 +40,79 @@ static partial class Program
             profileDir = PortalSession.DefaultProfileDir(ctx.AppId);
         }
 
+        var apiAuthCache = DpapiPartnerAuthCache.ForApp(ctx.AppId);
+
+        if (status)
+        {
+            try
+            {
+                PartnerAuthState apiState = apiAuthCache.GetStatusAsync().GetAwaiter().GetResult();
+                bool legacyProfilePresent = Directory.Exists(profileDir)
+                    && Directory.GetFileSystemEntries(profileDir).Length > 0;
+                bool usable = apiState.IsUsable(DateTimeOffset.UtcNow);
+                if (format == "json")
+                {
+                    EmitJson(new
+                    {
+                        tool = CliConstants.ToolName,
+                        version = CliConstants.Version,
+                        command = "store portal-auth",
+                        statusOnly = true,
+                        appId = ctx.AppId,
+                        apiCache = new
+                        {
+                            authenticated = apiState.IsAuthenticated,
+                            usable,
+                            method = apiState.Method.ToString(),
+                            account = apiState.AccountLabel,
+                            tenantId = apiState.TenantId,
+                            expiresAtUtc = apiState.ExpiresAtUtc,
+                            cachePath = apiState.CachePath,
+                        },
+                        legacyProfile = new
+                        {
+                            present = legacyProfilePresent,
+                            path = profileDir,
+                        },
+                    });
+                }
+                else
+                {
+                    var rows = new List<(string Key, string Value)>
+                    {
+                        ("App ID", ctx.AppId),
+                        ("Headless API Auth", usable ? $"cached ({apiState.Method})" : "not cached / expired"),
+                        ("API Account", string.IsNullOrWhiteSpace(apiState.AccountLabel) ? "(none)" : apiState.AccountLabel),
+                        ("API Expires (UTC)", apiState.ExpiresAtUtc?.ToString("u") ?? "(none)"),
+                        ("DPAPI Cache", apiState.CachePath),
+                        ("Browser Profile", legacyProfilePresent ? $"present ({profileDir})" : $"missing ({profileDir})"),
+                    };
+                    DevCli.Commands.CliConsole.Rule("Partner Center auth status", noAnsi);
+                    DevCli.Commands.CliConsole.KeyValues(rows, noAnsi, ["Item", "Value"]);
+                }
+
+                return ExitCodes.Success;
+            }
+            catch (DecoException ex)
+            {
+                EmitStoreError(ex, format);
+                return ex.ExitCode;
+            }
+        }
+
         if (logout)
         {
             if (dryRun)
             {
-                Console.WriteLine($"DRYRUN would delete: {profileDir}");
+                Console.WriteLine($"DRYRUN would delete browser profile: {profileDir}");
+                Console.WriteLine($"DRYRUN would delete DPAPI auth cache: {apiAuthCache.CachePath}");
                 return ExitCodes.Success;
             }
 
             try
             {
                 PortalSession.WipeProfile(profileDir);
+                apiAuthCache.LogoutAsync().GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
@@ -56,7 +120,7 @@ static partial class Program
                 return ExitCodes.Error;
             }
 
-            Console.WriteLine("Portal profile wiped. Next run will ask you to log in again.");
+            Console.WriteLine("Portal profile and DPAPI auth cache wiped. Next run will ask you to log in again.");
             return ExitCodes.Success;
         }
 
@@ -65,6 +129,47 @@ static partial class Program
             Console.WriteLine($"DRYRUN would: launch headed browser (profile {profileDir}) at Partner Center,");
             Console.WriteLine($"wait up to {loginTimeoutSec}s for a manual login, verify the dashboard, exit 0/2.");
             return ExitCodes.Success;
+        }
+
+        // Reuse an already-signed-in persistent profile headlessly so a valid
+        // session does not reopen a login window just to refresh the API cache.
+        if (Directory.Exists(profileDir) && Directory.GetFileSystemEntries(profileDir).Length > 0)
+        {
+            try
+            {
+                PartnerAuthSecretPayload? refreshed = PartnerAuthRefresh
+                    .RefreshFromProfileAsync(profileDir, Math.Min(loginTimeoutSec, PartnerAuthRefresh.DefaultTimeoutSec))
+                    .GetAwaiter().GetResult();
+                if (refreshed is not null)
+                {
+                    apiAuthCache.SaveAsync(refreshed).GetAwaiter().GetResult();
+                    if (format == "json")
+                    {
+                        EmitJson(new
+                        {
+                            tool = CliConstants.ToolName,
+                            version = CliConstants.Version,
+                            command = "store portal-auth",
+                            loggedIn = true,
+                            engine = "silent-refresh",
+                            apiCacheSaved = true,
+                            apiCachePath = apiAuthCache.CachePath,
+                            apiCacheError = (string?)null,
+                        });
+                    }
+                    else
+                    {
+                        Console.WriteLine("Existing browser session is still valid (silent refresh, no login window).");
+                        Console.WriteLine($"Headless API auth cached at {apiAuthCache.CachePath}.");
+                    }
+
+                    return ExitCodes.Success;
+                }
+            }
+            catch
+            {
+                // Fall through to interactive login when silent profile refresh is unavailable.
+            }
         }
 
         try
@@ -76,6 +181,20 @@ static partial class Program
                 .GetAwaiter().GetResult();
             if (result.LoggedIn)
             {
+                bool apiCacheSaved = false;
+                string? apiCacheError = null;
+                try
+                {
+                    PartnerAuthSecretPayload payload = PartnerAuthSession.PayloadFromLogin(
+                        result.Cookies, result.AuthContextJson);
+                    apiAuthCache.SaveAsync(payload).GetAwaiter().GetResult();
+                    apiCacheSaved = true;
+                }
+                catch (Exception ex)
+                {
+                    apiCacheError = ex.Message;
+                }
+
                 if (format.Trim().ToLowerInvariant() == "json")
                 {
                     EmitJson(new
@@ -85,7 +204,18 @@ static partial class Program
                         command = "store portal-auth",
                         loggedIn = true,
                         engine = result.Engine,
+                        apiCacheSaved,
+                        apiCachePath = apiAuthCache.CachePath,
+                        apiCacheError,
                     });
+                }
+                else if (apiCacheSaved)
+                {
+                    Console.WriteLine($"Headless API auth cached at {apiAuthCache.CachePath}.");
+                }
+                else
+                {
+                    Console.WriteLine($"Warning: headless API cache not saved ({apiCacheError}).");
                 }
 
                 return ExitCodes.Success;

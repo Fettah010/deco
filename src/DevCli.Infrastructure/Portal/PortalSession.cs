@@ -158,7 +158,12 @@ public static class PortalSession
         }
     }
 
-    public sealed record SessionResult(bool LoggedIn, string Engine, string ProfileDir);
+    public sealed record SessionResult(
+        bool LoggedIn,
+        string Engine,
+        string ProfileDir,
+        IReadOnlyDictionary<string, string>? Cookies = null,
+        string? AuthContextJson = null);
 
     /// <summary>
     /// Opens the dashboard in a persistent-profile browser and waits for a
@@ -226,7 +231,11 @@ public static class PortalSession
             int attempt = 0;
             while (DateTimeOffset.UtcNow < deadline)
             {
-                await Task.Delay(5000, ct);
+                if (attempt > 0)
+                {
+                    await Task.Delay(5000, ct);
+                }
+
                 attempt++;
                 string url, title;
                 try
@@ -250,7 +259,15 @@ public static class PortalSession
                 if (IsLoggedInUrl(url, title))
                 {
                     log?.Invoke("Logged in (dashboard reached).");
-                    return new SessionResult(true, engine, profileDir);
+                    IReadOnlyDictionary<string, string> cookies = await CaptureCookiesAsync(context);
+                    string? authContextJson = await TryReadAuthContextJsonAsync(page);
+                    return new SessionResult(true, engine, profileDir, cookies, authContextJson);
+                }
+
+                if (!headed && attempt >= 2 && IsLoginWallUrl(url))
+                {
+                    // Headless silent refresh: don't wait out the whole timeout at a sign-in page.
+                    break;
                 }
 
                 if (headed)
@@ -261,6 +278,53 @@ public static class PortalSession
             }
 
             return new SessionResult(false, engine, profileDir);
+        }
+    }
+
+    private static bool IsLoginWallUrl(string url) =>
+        !string.IsNullOrWhiteSpace(url)
+        && System.Text.RegularExpressions.Regex.IsMatch(
+            url,
+            "login|signin|auth|account\\.microsoft",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static async Task<IReadOnlyDictionary<string, string>> CaptureCookiesAsync(IBrowserContext context)
+    {
+        var cookies = new Dictionary<string, string>(StringComparer.Ordinal);
+        try
+        {
+            IReadOnlyList<BrowserContextCookiesResult> items = await context.CookiesAsync([DashboardUrl]);
+            foreach (BrowserContextCookiesResult cookie in items)
+            {
+                if (!string.IsNullOrWhiteSpace(cookie.Name) && !string.IsNullOrEmpty(cookie.Value))
+                {
+                    cookies[cookie.Name] = cookie.Value;
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort: the interactive login already succeeded.
+        }
+
+        return cookies;
+    }
+
+    private static async Task<string?> TryReadAuthContextJsonAsync(IPage page)
+    {
+        try
+        {
+            return await page.EvaluateAsync<string>(
+                "async () => {"
+                + " const m = location.pathname.match(/^\\/([^\\/]+)\\/dashboard/);"
+                + " const prefix = m ? '/' + m[1] : '/en-us';"
+                + " const r = await fetch(prefix + '/api/user/AuthContext', { credentials: 'include', headers: { Accept: 'application/json' } });"
+                + " return r.ok ? await r.text() : null;"
+                + "}");
+        }
+        catch
+        {
+            return null;
         }
     }
 }

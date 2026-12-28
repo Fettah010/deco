@@ -143,15 +143,23 @@ public sealed class McpToolsTests : IDisposable
         Assert.Equal(3, lines.Count);
 
         // Every stdout line must be valid JSON-RPC (no stray logs on stdout).
+        // Match responses by id: concurrent dispatch may complete out of order.
+        var byId = new Dictionary<int, string>();
         foreach (string line in lines)
         {
-            using var _ = JsonDocument.Parse(line);
+            using JsonDocument doc = JsonDocument.Parse(line);
+            if (doc.RootElement.TryGetProperty("id", out JsonElement idEl) && idEl.TryGetInt32(out int id))
+            {
+                byId[id] = line;
+            }
         }
 
-        Assert.Contains("\"tools\"", lines[1]);
-        Assert.Contains("deco_store_inspect", lines[1]);
-        Assert.Contains("deco_security_audit", lines[1]);
-        Assert.Contains("deco store portal-auth", lines[2]);
+        Assert.Equal(3, byId.Count);
+        Assert.Contains("protocolVersion", byId[1]);
+        Assert.Contains("\"tools\"", byId[2]);
+        Assert.Contains("deco_store_inspect", byId[2]);
+        Assert.Contains("deco_security_audit", byId[2]);
+        Assert.Contains("deco store portal-auth", byId[3]);
         Assert.NotEmpty(stderr);
     }
 }

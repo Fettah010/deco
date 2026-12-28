@@ -61,13 +61,23 @@ public static partial class PortalPricing
           }
           // he-select controls (label attr, he-option children, selected via
           // aria-selected; the retail control prefixes a slot="start" symbol).
+          // A collapsed he-select re-rendered after save carries the current
+          // value in its `value` attribute and drops aria-selected="true", so
+          // fall back to that attribute (retail) or the matching option value
+          // (currency) instead of reporting an empty selection.
           for (const hs of document.querySelectorAll('he-select')) {
             const lab = norm(hs.getAttribute('label') || hs.getAttribute('aria-label') || '');
             const selOpt = hs.querySelector('he-option[aria-selected="true"], he-option[selected]');
             const selText = norm(selOpt ? selOpt.innerText : '');
             const local = [...hs.querySelectorAll('he-option')].map(o => norm(o.innerText)).filter(t => t);
+            const attrValue = norm(hs.getAttribute('value') || hs.value || '');
             if (/^currency$/i.test(lab)) {
-              if (selText) { out.currency = selText; out.cstrat = 'he-select'; }
+              let curText = selText;
+              if (!curText && attrValue) {
+                const byVal = [...hs.querySelectorAll('he-option')].find(o => norm(o.getAttribute('value') || o.value || '') === attrValue);
+                if (byVal) curText = norm(byVal.innerText);
+              }
+              if (curText) { out.currency = curText; out.cstrat = 'he-select'; }
               out.coptions = local;
             }
             if (/retail price/i.test(lab)) {
@@ -75,6 +85,7 @@ public static partial class PortalPricing
               const prefix = norm(slot ? slot.innerText : '');
               out.prefix = prefix;
               if (selText) { out.price = norm(prefix + ' ' + selText); out.pstrat = 'he-select'; }
+              else if (attrValue) { out.price = norm(prefix + ' ' + attrValue); out.pstrat = 'he-select-value'; }
               out.options = local.map(t => norm(prefix + ' ' + t)).filter(t => t);
               out.praw = local;
               const isVis = (el) => {

@@ -85,6 +85,75 @@ public sealed class StoreInspectTests
     }
 
     [Fact]
+    public void FromPartnerApi_BuildsSummaryAndDiffsFromHeadlessPortalReads()
+    {
+        var overview = new PartnerSubmissionOverview(
+            "9TESTSTOREAPP1", "1152921505700000002", "InProgress", "InProgress", PartnerPublishMode.Manual, true);
+        var listings = new Dictionary<string, PartnerLocaleListingPatch>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en-us"] = new(
+                "en-us",
+                "Local PDF tool",
+                "PDF tool",
+                "1.0.2 fixes\n- Faster OCR",
+                ["Offline", "Fast"],
+                "fettah"),
+            ["fr-fr"] = new(
+                "fr-fr",
+                "Outil PDF",
+                "Outil",
+                "Notes",
+                ["Rapide"],
+                "fettah"),
+        };
+        var shots = new Dictionary<string, IReadOnlyList<PartnerRemoteAsset>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en-us"] = [
+                new PartnerRemoteAsset("b", "02-edit.png", 0, null, 1),
+                new PartnerRemoteAsset("a", "01-home.png", 0, null, 0),
+            ],
+        };
+        var packages = new List<PartnerPackageStatus>
+        {
+            new("pkg-1", "Formixa_1.0.2.0_multi.msixupload", "Processed", []),
+        };
+        var localListings = new Dictionary<string, PortalContent.LocaleContent>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en-US"] = new("en-US", "Local PDF tool", "1.0.2 fixes\n- Faster OCR", "PDF tool", ["Offline", "Fast"]),
+        };
+        var localShots = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["en-US"] = [@"C:\shots\en-US\01-home.png", @"C:\shots\en-US\02-edit.png"],
+        };
+
+        StoreInspect.DraftSummary summary = StoreInspect.FromPartnerApi(
+            overview, listings, shots, packages, localListings, localShots, expectedDevStudio: "fettah");
+
+        Assert.Equal("1152921505700000002", summary.PendingSubmissionId);
+        Assert.Equal("InProgress", summary.Status);
+        Assert.Equal("Manual", summary.TargetPublishMode);
+        Assert.Null(summary.LastPublishedId);
+        StoreInspect.PackageInfo pkg = Assert.Single(summary.Packages);
+        Assert.Equal("Formixa_1.0.2.0_multi.msixupload", pkg.FileName);
+        Assert.Equal("Processed", pkg.FileStatus);
+        Assert.Equal(2, summary.Locales.Count);
+        Assert.Equal(["01-home.png", "02-edit.png"], summary.Locales["en-us"].Images);
+        Assert.Equal("fettah", summary.Locales["en-us"].DevStudio);
+        Assert.Equal(2, summary.Locales["en-us"].FeaturesCount);
+        Assert.Empty(summary.DiffAgainstLocal);
+
+        StoreInspect.DraftSummary mismatch = StoreInspect.FromPartnerApi(
+            overview,
+            listings,
+            shots,
+            packages,
+            localListings,
+            localShots,
+            expectedDevStudio: "OtherStudio");
+        Assert.Contains(mismatch.DiffAgainstLocal, d => d.Contains("devStudio 'fettah' != 'OtherStudio'"));
+    }
+
+    [Fact]
     public void Parse_FlagsDevStudioDescriptionImageAndMissingLocaleMismatches()
     {
         var localListings = new Dictionary<string, PortalContent.LocaleContent>(StringComparer.OrdinalIgnoreCase)

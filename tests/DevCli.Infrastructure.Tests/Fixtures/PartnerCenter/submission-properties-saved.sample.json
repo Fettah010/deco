@@ -1,0 +1,18 @@
+{
+  "releaseStartDatetime": "1601-01-01T00:00:00Z",
+  "releaseStartDateOffset": 0,
+  "isManualPublish": false,
+  "partialReviews": [],
+  "isAutoPromotionEnabled": false,
+  "isParallelPublishingEnabled": false,
+  "certificationNotes": "",
+  "restrictedCapabilityNotes": {},
+  "pageState": "Optional",
+  "isEditable": true,
+  "changeResourceName": "",
+  "changeResourceSchema": null,
+  "validationResourceName": "",
+  "validationResourceSchema": null,
+  "productId": "00010000000000000001",
+  "submissionId": "1152921505700000002"
+}

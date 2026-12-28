@@ -200,13 +200,15 @@ static partial class Program
             pr.GetValue(sPollTimeout),
             pr.GetValue(subDryRun)));
 
-        var portalAuth = new Command("portal-auth", "Partner Center login session (persistent profile, headed). E.g. deco store portal-auth --dry-run");
+        var portalAuth = new Command("portal-auth", "Partner Center login session (persistent profile + DPAPI API cache). E.g. deco store portal-auth --status");
         portalAuth.Aliases.Add("login");
         var paProfile = new Option<string>("--profile-dir") { Description = "Browser profile dir (default: %LocalAppData%/<App>/portal-profile)." };
-        var paLogout = new Option<bool>("--logout") { Description = "Wipe the profile (log out). Only the portal-profile browser is closed; your own Edge windows are never touched." };
+        var paStatus = new Option<bool>("--status") { Description = "Check cached headless auth and legacy browser profile status without opening a browser." };
+        var paLogout = new Option<bool>("--logout") { Description = "Wipe the profile and DPAPI auth cache (log out). Your own Edge windows are never touched." };
         var paDryRun = new Option<bool>("--dry-run") { Description = "Print the plan, change nothing." };
         var paTimeout = new Option<int>("--login-timeout-sec") { Description = "Manual-login wait (default: 600)." };
         portalAuth.Options.Add(paProfile);
+        portalAuth.Options.Add(paStatus);
         portalAuth.Options.Add(paLogout);
         portalAuth.Options.Add(paDryRun);
         portalAuth.Options.Add(paTimeout);
@@ -217,6 +219,7 @@ static partial class Program
             pr.GetValue(globals.Format) ?? "table",
             pr.GetValue(globals.NoAnsi),
             pr.GetValue(paProfile) ?? string.Empty,
+            pr.GetValue(paStatus),
             pr.GetValue(paLogout),
             pr.GetValue(paDryRun),
             pr.GetValue(paTimeout)));
@@ -514,11 +517,15 @@ static partial class Program
         var inVersion = new Option<string>("--version") { Description = "Listing version for local diff (default: csproj InformationalVersion)." };
         var inListingSource = new Option<string>("--listing-source") { Description = "ListingSource dir (default: manifest paths.listingSourceDir or <repo>/Store/ListingSource)." };
         var inShots = new Option<string>("--shots") { Description = "Screenshots dir or matrix root for local diff." };
-        var inDryRun = new Option<bool>("--dry-run") { Description = "Print the msstore commands that would run without contacting Partner Center." };
+        var inEngine = new Option<string>("--engine") { Description = "Transport: auto|api|msstore (default: auto — cached Portal API, else msstore)." };
+        var inSubmission = SubmissionIdOption("Target a specific submission ID via the portal API.");
+        var inDryRun = new Option<bool>("--dry-run") { Description = "Print the transport/requests that would run without contacting Partner Center." };
         inspect.Options.Add(inStoreId);
         inspect.Options.Add(inVersion);
         inspect.Options.Add(inListingSource);
         inspect.Options.Add(inShots);
+        inspect.Options.Add(inEngine);
+        inspect.Options.Add(inSubmission);
         inspect.Options.Add(inDryRun);
         store.Subcommands.Add(inspect);
         inspect.SetAction((ParseResult pr) => RunStoreInspect(
@@ -530,6 +537,8 @@ static partial class Program
             pr.GetValue(inVersion) ?? string.Empty,
             pr.GetValue(inListingSource) ?? string.Empty,
             pr.GetValue(inShots) ?? string.Empty,
+            pr.GetValue(inEngine) ?? "auto",
+            pr.GetValue(inSubmission) ?? string.Empty,
             pr.GetValue(inDryRun)));
 
         var certWatch = new Command("cert-watch", "Watch Partner Center certification (polls msstore status; --list/--all for multiple apps, hourly task for multi-day waits). E.g. deco store cert-watch --once");

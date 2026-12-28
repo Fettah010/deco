@@ -1,0 +1,90 @@
+{
+  "product": {
+    "id": "00010000000000000001",
+    "assetId": null,
+    "bigId": "9TESTSTOREAPP1",
+    "type": "Application",
+    "typeStringKey": "Product_TypeName_4",
+    "alias": "SampleApp",
+    "offerId": null,
+    "features": {
+      "atomicset": false,
+      "ciso": false,
+      "game": false,
+      "jaguar": false,
+      "hasBundleMembers": false,
+      "isDemo": false,
+      "licenseManagement": false,
+      "xboxGamingPackagesOptOut": false
+    },
+    "program": "AppDev",
+    "uxProductId": "9TESTSTOREAPP1",
+    "isMooncakeOnly": false,
+    "tenantId": "",
+    "publisherId": "10000001",
+    "isAccountSwitchRequired": false,
+    "productIdentities": {
+      "msaAadAppId": "00000000-0000-0000-0000-000000000001",
+      "msaAppId": "0000000000000000",
+      "msaAadTenantId": "00000000-0000-0000-0000-000000000002"
+    },
+    "uri": null,
+    "readonly": false
+  },
+  "focusNav": {
+    "backLink": null,
+    "appPickerConfiguration": null,
+    "nav": [
+      {
+        "status": "unchanged",
+        "moduleStatus": "Unknown",
+        "moduleStatusText": null,
+        "highlightPattern": ".*dashboard/products/9TESTSTOREAPP1/overview.*",
+        "children": null,
+        "displayChildren": false,
+        "resources": null,
+        "linkAriaLabelKey": null,
+        "id": "leftnav-overview",
+        "title": "Application overview",
+        "titlel10n": null,
+        "href": "/en-us/dashboard/products/9TESTSTOREAPP1/overview",
+        "localLink": true
+      },
+      {
+        "status": "unchanged",
+        "moduleStatus": "Unknown",
+        "moduleStatusText": null,
+        "highlightPattern": ".*dashboard/products/9TESTSTOREAPP1/addons.*",
+        "children": null,
+        "displayChildren": false,
+        "resources": null,
+        "linkAriaLabelKey": null,
+        "id": "leftnav-addons",
+        "title": "Add-ons",
+        "titlel10n": null,
+        "href": "/en-us/dashboard/products/9TESTSTOREAPP1/addons",
+        "localLink": true
+      }
+    ],
+    "additionalIdentifier": null,
+    "breadcrumbMenu": [
+      {
+        "id": "apps-and-games",
+        "title": "Apps and games",
+        "titlel10n": null,
+        "href": "/apps-and-games/overview",
+        "localLink": true
+      },
+      {
+        "id": "apps-and-games-product",
+        "title": "SampleApp",
+        "titlel10n": null,
+        "href": "/products/9TESTSTOREAPP1/overview",
+        "localLink": true
+      }
+    ],
+    "isEuDsaCompliant": true
+  },
+  "uxTemplate": null,
+  "productTemplate": null
+}

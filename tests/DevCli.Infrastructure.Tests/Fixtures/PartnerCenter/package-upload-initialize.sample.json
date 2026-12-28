@@ -1,0 +1,25 @@
+{
+  "pendingBlocks": [
+    {
+      "id": 0,
+      "blockIdBase64": "AAAAAAAAAAA=",
+      "offset": 0,
+      "size": 6
+    },
+    {
+      "id": 1,
+      "blockIdBase64": "AQAAAAAAAAA=",
+      "offset": 6,
+      "size": 4
+    }
+  ],
+  "uploadedBytes": 0,
+  "status": 0,
+  "directUploadParameters": {
+    "sasUri": "https://blob.example.invalid/11111111-1111-1111-1111-111111111111/SampleApp_1.1.1.0_multi.msixupload?sv=2024-05-04&sig=redacted",
+    "blockSize": 6,
+    "maxSingleShotSize": 6,
+    "concurrency": 2,
+    "isDelta": false
+  }
+}

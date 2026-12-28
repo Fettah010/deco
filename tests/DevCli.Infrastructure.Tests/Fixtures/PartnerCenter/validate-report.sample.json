@@ -1,0 +1,72 @@
+{
+  "entityNamespace": "ValidationCache",
+  "productType": null,
+  "productId": "00014600000000000001",
+  "correlationId": "96617641-5516-482a-8966-e46d3d7d1bc4",
+  "hasValidationErrors": false,
+  "shouldRetry": false,
+  "hasResourceLinks": true,
+  "hasModuleFailures": false,
+  "submissionId": "1152921505700000002",
+  "validations": [
+    {
+      "productId": "00014600000000000001",
+      "submissionId": "1152921505700000002",
+      "id": "2516121446767401122",
+      "friendlyName": null,
+      "resource": "AgeRating",
+      "validationItems": [
+        {
+          "errorCode": 0,
+          "error": null,
+          "errorMessage": "Age Ratings Complete",
+          "type": "Informational",
+          "displayOnAnchor": false,
+          "scopes": [],
+          "args": null
+        },
+        {
+          "errorCode": 4021,
+          "error": null,
+          "errorMessage": "Screenshot filename must be unique",
+          "type": "Error",
+          "displayOnAnchor": true,
+          "scopes": [],
+          "args": null
+        }
+      ],
+      "resourceRevisionTokens": []
+    }
+  ],
+  "ttl": 15552000,
+  "pendingUpdate": {
+    "updateType": "Validate",
+    "shouldRetry": true,
+    "createdAt": "2026-12-27T15:48:02.6066286Z",
+    "updatedAt": "2026-12-27T15:48:05.8344341Z",
+    "status": "Completed",
+    "rel": null,
+    "href": null,
+    "token": "114c1484-fd35-4d2d-92b3-24365070374f",
+    "failedReason": null,
+    "statusMessage": null
+  },
+  "RelatedSubmissions": null,
+  "flightsHeader": null,
+  "id": "114c1484-fd35-4d2d-92b3-24365070374f",
+  "queryId": "114c1484-fd35-4d2d-92b3-24365070374f",
+  "partitionKey": "1152921505700000002",
+  "_etag": "\"9d009e84-0000-0800-0000-6b3133350000\"",
+  "deletedDateTime": "0001-01-01T00:00:00",
+  "deletedDateTimeEpoch": 0,
+  "isDeleted": false,
+  "updatedBy": "ProductWeb",
+  "deletedBy": null,
+  "createdBy": "ProductWeb",
+  "createdDateTime": "2026-12-27T15:48:02.6066286Z",
+  "createdDateTimeEpoch": 1798386482,
+  "updatedDateTime": "2026-12-27T15:48:05.8344341Z",
+  "updatedDateTimeEpoch": 1798386485,
+  "contractVersion": null,
+  "_self": "dbs/redacted/colls/redacted/docs/redacted/"
+}

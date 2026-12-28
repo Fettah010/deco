@@ -41,6 +41,20 @@ public static class PortalRemediation
                 "Check `msstore` authentication with `deco msstore configure --verify` and ensure `--store-id` (or `.devcli.json` `storeAppId`) is set.",
             "msstore-missing" =>
                 "Install the Microsoft Store Developer CLI: `winget install \"Microsoft Store Developer CLI\"`.",
+            "partner-auth-expired" =>
+                "Cached headless Partner Center auth is missing or expired: run `deco store portal-auth` in an interactive terminal to refresh your encrypted session.",
+            "partner-auth-interactive-blocked" =>
+                "Interactive browser login is disabled for automated runs: run `deco store portal-auth` once interactively (or pass `--allow-interactive-auth` in a TTY).",
+            "partner-api-drift" =>
+                "Partner Center internal API returned an unexpected schema or route error: retry with `--engine edge` or capture a fresh HAR with `reverse-api-engineer` (`docs/HEADLESS-API-REVERSAL-TRACKER.md`).",
+            "partner-api-not-captured" =>
+                "This Partner Center write endpoint awaits Capture 2B HAR save recording (see `docs/HEADLESS-API-REVERSAL-TRACKER.md`); pass `--engine edge` meanwhile.",
+            "portal-api-split-brain" =>
+                "Split-brain protection stopped a public DevCenter API write against a portal-managed draft: use `--engine api` (or portal mode) consistently until submission.",
+            "partner-tier-not-found" =>
+                "Inspect available tiers with `deco store portal-price` and verify the currency code/label and decimal amount match Partner Center's pricing catalog.",
+            "partner-rate-limited" =>
+                "Partner Center rate-limited the request (HTTP 429): wait a few seconds and retry with `--verbosity detailed`.",
             _ => string.IsNullOrWhiteSpace(detail) ? null : $"Check diagnostics and retry ({detail}).",
         };
     }

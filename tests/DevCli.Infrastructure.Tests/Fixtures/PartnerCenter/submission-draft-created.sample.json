@@ -1,0 +1,71 @@
+{
+  "id": "1152921505700000002",
+  "actions": [
+    {
+      "type": "delete",
+      "stringKey": "AppSubmission_Anchor_Delete"
+    },
+    {
+      "type": "submit",
+      "stringKey": "AppSubmission_Submit_Retail"
+    },
+    {
+      "type": "cancel",
+      "stringKey": "AppSubmission_Cancel"
+    }
+  ],
+  "availabilityId": null,
+  "baseId": "1152921505700000001",
+  "certificationReports": [],
+  "createdAt": "2026-12-27T15:47:58+00:00",
+  "failureExitCodes": {},
+  "faults": [],
+  "features": [],
+  "flightAudiences": null,
+  "friendlyName": "Submission 16",
+  "hasPublishingDetails": false,
+  "archived": false,
+  "failed": false,
+  "failedCertification": false,
+  "flight": false,
+  "inTheStore": false,
+  "pendingCancel": false,
+  "packageSetId": null,
+  "published": false,
+  "restricted": false,
+  "submitted": false,
+  "lastModifiedAt": "2026-12-27T15:47:58+00:00",
+  "productId": "00010000000000000001",
+  "pendingUpdate": null,
+  "releaseNumber": 16,
+  "sandboxId": "RETAIL",
+  "statusStringKey": "Submission_Status_InProgress",
+  "trainId": null,
+  "submissionType": "InProgress",
+  "workflowComposerEnabled": false,
+  "submissionProperties": {
+    "releaseStartDatetime": "1601-01-01T00:00:00Z",
+    "releaseStartDateOffset": 0,
+    "isManualPublish": true,
+    "partialReviews": [],
+    "isAutoPromotionEnabled": false,
+    "isParallelPublishingEnabled": false,
+    "certificationNotes": "",
+    "restrictedCapabilityNotes": {},
+    "pageState": "NotStarted",
+    "isEditable": false,
+    "changeResourceName": "",
+    "changeResourceSchema": null,
+    "validationResourceName": "",
+    "validationResourceSchema": null,
+    "productId": "00010000000000000001",
+    "submissionId": "1152921505700000002"
+  },
+  "workflowDetails": null,
+  "workflowStatus": "NotStarted",
+  "areResourcesLinked": false,
+  "isEditable": true,
+  "workflowDisplayData": [],
+  "uri": null,
+  "readonly": false
+}

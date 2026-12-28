@@ -1,0 +1,12 @@
+{
+  "pendingBlocks": [],
+  "uploadedBytes": 10,
+  "status": 2,
+  "directUploadParameters": {
+    "sasUri": "https://blob.example.invalid/11111111-1111-1111-1111-111111111111/SampleApp_1.1.1.0_multi.msixupload?sv=2024-05-04&sig=redacted",
+    "blockSize": 6,
+    "maxSingleShotSize": 6,
+    "concurrency": 2,
+    "isDelta": false
+  }
+}

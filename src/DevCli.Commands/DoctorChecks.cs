@@ -299,19 +299,39 @@ public static class DoctorChecks
     public static Check PortalProfile(Core.ProjectContext ctx)
     {
         string dir = Core.CliPaths.DefaultPortalProfileDir(ctx.AppId);
-        bool ready = false;
+        string apiCache = Core.CliPaths.DefaultPartnerAuthCachePath(ctx.AppId);
+        bool profileReady = false;
+        bool apiReady = false;
         try
         {
-            ready = Directory.Exists(dir) && Directory.GetFileSystemEntries(dir).Length > 0;
+            profileReady = Directory.Exists(dir) && Directory.GetFileSystemEntries(dir).Length > 0;
         }
         catch
         {
         }
 
-        return ready
+        try
+        {
+            apiReady = File.Exists(apiCache) && new FileInfo(apiCache).Length > 0;
+        }
+        catch
+        {
+        }
+
+        if (apiReady && profileReady)
+        {
+            return new Check("portal-profile", Pass, $"DPAPI API cache + browser profile ({dir})", string.Empty);
+        }
+
+        if (apiReady)
+        {
+            return new Check("portal-profile", Pass, $"DPAPI API auth cache ({apiCache})", string.Empty);
+        }
+
+        return profileReady
             ? new Check("portal-profile", Pass, dir, string.Empty)
             : new Check("portal-profile", Warn, "No portal login session.",
-                "Run `deco store portal-auth` once (headed sign-in, session is reused).");
+                "Run `deco store portal-auth` once (or `deco store portal-auth --status` to inspect).");
     }
 
     public static async Task<Check> HyperVAsync(

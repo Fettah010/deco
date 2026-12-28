@@ -5,3 +5,7 @@ artifacts/
 *.user
 .vs/
 .idea/
+*.har
+*.har.json
+.reverse-api/
+reverse-api-captures/

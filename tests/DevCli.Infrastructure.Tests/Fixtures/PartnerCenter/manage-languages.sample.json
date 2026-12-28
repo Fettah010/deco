@@ -1,0 +1,74 @@
+{
+  "isEditable": true,
+  "supportedLanguages": [
+    {
+      "selected": true,
+      "id": 4,
+      "displayName": "English (United States)",
+      "listingId": null,
+      "topLanguage": false,
+      "status": null,
+      "code": "en-us"
+    },
+    {
+      "selected": true,
+      "id": 19,
+      "displayName": "French (France)",
+      "listingId": null,
+      "topLanguage": false,
+      "status": null,
+      "code": "fr-fr"
+    },
+    {
+      "selected": true,
+      "id": 15,
+      "displayName": "Spanish (Spain)",
+      "listingId": null,
+      "topLanguage": false,
+      "status": null,
+      "code": "es-es"
+    }
+  ],
+  "optionalLanguages": [
+    {
+      "selected": false,
+      "id": 186,
+      "displayName": "Afrikaans",
+      "listingId": null,
+      "topLanguage": false,
+      "status": null,
+      "code": "af"
+    },
+    {
+      "selected": false,
+      "id": 110,
+      "displayName": "Afrikaans (South Africa)",
+      "listingId": null,
+      "topLanguage": false,
+      "status": null,
+      "code": "af-za"
+    }
+  ],
+  "listingStatusDictionary": {
+    "4": {
+      "languageLevelStatus": null,
+      "status": "Complete"
+    },
+    "19": {
+      "languageLevelStatus": null,
+      "status": "Complete"
+    },
+    "15": {
+      "languageLevelStatus": null,
+      "status": "Complete"
+    }
+  },
+  "localizationGuidance": {
+    "shouldShow": false,
+    "isIndeterminate": false,
+    "reason": "EvaluationDisabled",
+    "availabilityInstanceId": null,
+    "missingLanguages": [],
+    "completedLanguages": []
+  }
+}
